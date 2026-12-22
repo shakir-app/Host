@@ -404,34 +404,65 @@ function promptpay(id,amt){
   let c=0xffff;for(const ch of s){c^=ch.charCodeAt(0)<<8;for(let i=0;i<8;i++)c=(c&0x8000?(c<<1)^0x1021:c<<1)&0xffff}
   return s+c.toString(16).toUpperCase().padStart(4,'0');
 }
+const monthName=m=>periodName('month',m);
+function billHeader(d){
+  window.billData=d;
+  $('#hb').innerHTML='<button class="btn alt text-lg" onclick="showHistory()"><i class="fa-solid fa-clock-rotate-left"></i>ประวัติ</button>';
+}
+function showHistory(){
+  const d=window.billData;
+  modal(`<h2 class="text-2xl font-bold">ประวัติการจ่ายเงิน</h2><p class="text-slate-500">กดที่เดือนที่ต้องการดู</p>${d.history.map(h=>`<a class="block rounded-2xl border-2 p-4 space-y-2 ${h.id===d.bill.id?'border-[#1d6fdc] bg-blue-50':'border-slate-200'}" href="?id=${e(h.link)}&m=${h.month}"><div class="text-xl font-bold">${monthName(h.month)}</div><div class="flex justify-between items-center gap-2"><span class="text-xl">${baht(h.total)}</span>${badge(h.status)}</div>${h.status==='paid'?'<div class="text-[#1d6fdc] font-semibold"><i class="fa-solid fa-receipt"></i> ดูใบเสร็จ</div>':''}</a>`).join('')}`);
+}
+const step=(n,l)=>`<h2 class="flex items-center gap-3 text-xl font-bold text-left"><span class="w-10 h-10 shrink-0 rounded-full bg-[#1d6fdc] text-white inline-flex items-center justify-center">${n}</span>${l}</h2>`;
+const info=(icon,l,v)=>`<div class="flex items-start gap-3 py-3"><i class="fa-solid fa-${icon} w-7 mt-1.5 text-center text-xl text-[#1d6fdc]"></i><div class="min-w-0"><div class="text-base text-slate-500">${l}</div><div class="text-xl font-bold break-words">${v}</div></div></div>`;
+function qrImage(text){ // สร้างเป็น PNG ให้แอปธนาคารเลือกจากคลังรูปได้
+  const q=qrcode(0,'M');q.addData(text);q.make();
+  const n=q.getModuleCount(),k=10,m=40,c=document.createElement('canvas');c.width=c.height=n*k+m*2;
+  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.fillStyle='#000';
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))g.fillRect(m+x*k,m+y*k,k,k);
+  return c.toDataURL('image/png');
+}
 async function billView(d){
   header(false);
   d=d||await call('bill',q.has('bill')?{id:q.get('bill')}:{code:path,month:q.get('m')});
   window.billId=d.bill.id;
-  const {bill:b,room:r,owner:o,tenant}=d;let qr='';
-  if(o.promptpay&&b.status!=='paid'){const c=qrcode(0,'M');c.addData(promptpay(o.promptpay,b.total));c.make();qr=c.createDataURL(8,16)}
-  if(b.status==='paid')return receipt(d);
-  const pick=(label,icon,cap)=>`<label class="btn ${cap?'':'ghost'} cursor-pointer"><i class="fa-solid fa-${icon}"></i>${label}<input type="file" accept="image/*" ${cap?'capture="environment"':''} class="hidden" onchange="sendSlip(this.files[0])"></label>`;
-  $('#app').innerHTML=`<div class="max-w-md mx-auto space-y-4">
-  <div class="card space-y-2"><div class="flex items-center gap-3 border-b pb-3">${avatar(o,'w-12 h-12')}<b>${e(dormName(o))}</b></div><div class="flex justify-between"><h1 class="text-xl font-bold">ห้อง ${e(r.number)}</h1>${badge(b.status)}</div><p>${e(tenant.name)}<br>${e(tenant.idcard)}</p><p class="text-sm">${e(r.detail)}</p><p>ประจำเดือน ${e(b.month)}</p>
-  ${b.items.map(i=>`<div class="flex justify-between"><span>${e(i.label)}</span><span>${i.self?'-':baht(i.amount)}</span></div>`).join('')}<div class="flex justify-between border-t pt-2 text-2xl font-bold"><span>รวม</span><span>${baht(b.total)}</span></div></div>
-  ${b.note?`<p class="card text-red-700">${e(b.note)}</p>`:''}
-  ${b.status!=='paid'?`<div class="card space-y-3 text-center">${qr?`<img src="${qr}" class="w-56 mx-auto" alt="QR พร้อมเพย์"><p>พร้อมเพย์ <b>${e(o.promptpay)}</b></p><div class="flex justify-center gap-2"><button class="btn ghost" data-p="${e(o.promptpay)}" onclick="copy(this.dataset.p)">คัดลอก</button><a class="btn ghost" href="${qr}" download="promptpay-qr.gif">บันทึก QR</a></div>`:''}
-  <div class="flex justify-center gap-2">${pick('ถ่ายสลิป','camera',true)}${pick('อัปโหลดสลิป','upload')}</div>${b.status==='review'?'<p class="text-amber-700">ส่งสลิปแล้ว รอแอดมินตรวจสอบ</p>':''}</div>`:''}
-  ${ownerCard(o)}
-  ${historyCard(d)}</div>`;
-}
-function historyCard(d){
-  return `<div class="card noprint"><h2 class="font-bold">ประวัติรายเดือนและใบเสร็จ</h2>${d.history.map(h=>`<a class="flex justify-between items-center gap-2 py-3 border-b" href="?id=${e(h.link)}&m=${h.month}"><span>${e(h.month)}<br><b>${baht(h.total)}</b></span>${h.status==='paid'?`<span class="btn ghost text-sm"><i class="fa-solid fa-receipt"></i>ใบเสร็จ</span>`:badge(h.status)}</a>`).join('')}</div>`;
+  billHeader(d);
+  if(d.bill.status==='paid')return receipt(d);
+  const {bill:b,room:r,owner:o,tenant}=d, waiting=b.status==='review';
+  const qr=o.promptpay&&!waiting?qrImage(promptpay(o.promptpay,b.total)):'';
+  const pick=(label,icon,cap,c)=>`<label class="btn ${c} w-full text-xl py-5 cursor-pointer"><i class="fa-solid fa-${icon} text-2xl"></i>${label}<input type="file" accept="image/*" ${cap?'capture="environment"':''} class="hidden" onchange="sendSlip(this.files[0])"></label>`;
+  const slipButtons=pick('ถ่ายรูปสลิป','camera',true,waiting?'ghost':'')+pick('เลือกรูปสลิปในเครื่อง','image',false,waiting?'ghost':'alt');
+  const item=i=>`<div class="flex justify-between gap-3 py-3"><span>${e(i.self?i.label.replace(' (จ่ายเองตามมิเตอร์)',''):i.label)}${i.self?'<span class="block text-base text-slate-500">จ่ายเองตามมิเตอร์</span>':''}</span><b class="shrink-0 ${i.self?'text-slate-400':''}">${i.self?'ไม่รวม':baht(i.amount)}</b></div>`;
+  $('#app').innerHTML=`<div class="max-w-md mx-auto space-y-4 text-lg">
+  <section class="rounded-2xl p-6 text-center text-white shadow-md ${waiting?'bg-amber-600':'bg-gradient-to-br from-[#1456b8] to-[#2b86f0]'}">
+    <h1 class="text-2xl font-bold">${waiting?'<i class="fa-solid fa-hourglass-half"></i> ส่งสลิปแล้ว':'ใบแจ้งค่าเช่า'}</h1>
+    <p class="text-xl">เดือน${monthName(b.month)}</p>
+    <p class="mt-3">${waiting?'ยอดที่แจ้งชำระ':'ยอดที่ต้องจ่าย'}</p><p class="text-5xl font-bold my-1 break-all">${baht(b.total)}</p>
+    <p class="mt-3 rounded-xl bg-white/20 p-3 font-semibold">${waiting?'รอผู้ดูแลตรวจสอบ ไม่ต้องจ่ายซ้ำ':'กรุณาจ่ายเงิน แล้วส่งสลิปด้านล่าง'}</p></section>
+  ${b.note?`<p class="rounded-2xl border-2 border-red-300 bg-red-50 p-4 font-bold text-red-700"><i class="fa-solid fa-triangle-exclamation"></i> ${e(b.note)}</p>`:''}
+  <section class="card divide-y">${info('user','ผู้เช่า',e(tenant.name)+(tenant.idcard?`<span class="block text-base font-normal text-slate-400">${e(tenant.idcard)}</span>`:''))}${info('door-closed','ห้อง',e(r.number)+(r.detail?`<span class="block text-base font-normal text-slate-500 whitespace-pre-line">${e(r.detail)}</span>`:''))}${info('calendar-days','ประจำเดือน',monthName(b.month))}${info('building','หอพัก',e(dormName(o)))}</section>
+  <section class="card"><h2 class="text-xl font-bold border-b pb-3"><i class="fa-solid fa-list text-[#1d6fdc]"></i> ค่าใช้จ่ายเดือนนี้</h2><div class="divide-y">${b.items.map(item).join('')}</div>
+    <div class="flex justify-between gap-3 border-t-2 border-slate-800 pt-3 text-2xl font-bold"><span>รวมทั้งหมด</span><span class="text-[#1d6fdc]">${baht(b.total)}</span></div></section>
+  ${waiting?`<section class="card space-y-3"><h2 class="text-xl font-bold">ส่งรูปผิด? ส่งใหม่ได้</h2>${slipButtons}</section>`:`
+  <section class="card space-y-3 text-center">${step(1,'จ่ายเงิน')}${qr?`<p>สแกน QR นี้ด้วยแอปธนาคาร</p><img src="${qr}" class="w-64 max-w-full mx-auto" alt="QR พร้อมเพย์">
+    <p>พร้อมเพย์<br><b class="text-2xl">${e(o.promptpay)}</b></p>
+    <a class="btn w-full text-xl py-4" href="${qr}" download="promptpay-qr.png"><i class="fa-solid fa-download"></i>บันทึกรูป QR</a>
+    <button class="btn ghost w-full text-lg" data-p="${e(o.promptpay)}" onclick="copy(this.dataset.p)"><i class="fa-solid fa-copy"></i>คัดลอกเลขพร้อมเพย์</button>
+    <p class="text-base text-slate-500">ใช้มือถือเครื่องเดียว: บันทึกรูป QR แล้วเปิดแอปธนาคาร เลือกสแกนจากรูปภาพ</p>`
+    :'<p>กรุณาติดต่อผู้ดูแลเพื่อขอช่องทางจ่ายเงิน</p>'}</section>
+  <section class="card space-y-3">${step(2,'ส่งสลิป')}<p>จ่ายเสร็จแล้ว กดปุ่มใดปุ่มหนึ่ง</p>${slipButtons}</section>`}
+  ${ownerCard(o,'มีปัญหา ติดต่อผู้ดูแล')}</div>`;
 }
 function receipt(d){
   const {bill:b,room:r,owner:o,tenant}=d, row=(l,v)=>`<div class="flex justify-between gap-3"><span>${l}</span><span class="text-right">${v}</span></div>`;
-  $('#app').innerHTML=`<div class="max-w-md mx-auto space-y-4"><div class="card space-y-2">
-  <div class="text-center"><i class="fa-solid fa-circle-check text-4xl text-blue-600"></i><h1 class="text-2xl font-bold">ใบเสร็จรับเงิน</h1><div class="flex justify-center my-2">${o.photo?avatar(o,'w-16 h-16'):''}</div><p><b>${e(dormName(o))}</b>${o.dorm?'<br>'+e(o.name):''}${o.address?'<br>'+e(o.address):''}<br>${e(o.contact)}</p></div>
-  ${row('เลขที่',e(b.month.replace('-',''))+'-'+e(b.id.slice(0,6).toUpperCase()))}${row('วันที่รับชำระ',b.paidAt?new Date(b.paidAt).toLocaleDateString('th-TH',{dateStyle:'long'}):'-')}${row('ผู้เช่า',e(tenant.name))}${row('ห้อง',e(r.number))}${row('ประจำเดือน',e(b.month))}
-  <div class="border-t border-dashed pt-2 space-y-1">${b.items.map(i=>row(e(i.label),i.self?'-':baht(i.amount))).join('')}</div>
-  <div class="border-t pt-2 text-2xl font-bold">${row('รวมทั้งสิ้น',baht(b.total))}</div><p class="text-center">${badge('paid')}</p></div>
-  <button class="btn w-full noprint" onclick="print()"><i class="fa-solid fa-print"></i>พิมพ์ / บันทึก PDF</button>${historyCard(d)}</div>`;
+  $('#app').innerHTML=`<div class="max-w-md mx-auto space-y-4 text-lg">
+  <section class="rounded-2xl bg-emerald-600 text-white p-6 text-center shadow-md noprint"><i class="fa-solid fa-circle-check text-5xl"></i><h1 class="text-2xl font-bold mt-2">จ่ายเงินเรียบร้อยแล้ว</h1><p>เดือน${monthName(b.month)} ไม่ต้องจ่ายอีก</p></section>
+  <section class="card space-y-2">
+  <div class="text-center"><h2 class="text-2xl font-bold">ใบเสร็จรับเงิน</h2><div class="flex justify-center my-2">${o.photo?avatar(o,'w-16 h-16'):''}</div><p><b>${e(dormName(o))}</b>${o.dorm?'<br>'+e(o.name):''}${o.address?'<br>'+e(o.address):''}<br>${e(o.contact)}</p></div>
+  ${row('เลขที่',e(b.month.replace('-',''))+'-'+e(b.id.slice(0,6).toUpperCase()))}${row('วันที่รับชำระ',b.paidAt?thDate(b.paidAt,{dateStyle:'long'}):'-')}${row('ผู้เช่า',e(tenant.name))}${row('ห้อง',e(r.number))}${row('ประจำเดือน',monthName(b.month))}
+  <div class="border-t border-dashed pt-2 space-y-1">${b.items.map(i=>row(e(i.label),i.self?'ไม่รวม':baht(i.amount))).join('')}</div>
+  <div class="border-t pt-2 text-2xl font-bold">${row('รวมทั้งสิ้น',baht(b.total))}</div><p class="text-center">${badge('paid')}</p></section>
+  <button class="btn w-full text-xl py-4 noprint" onclick="print()"><i class="fa-solid fa-print"></i>พิมพ์ / บันทึกใบเสร็จ</button></div>`;
 }
 async function sendSlip(f){if(f){billView(await call('slip',{id:billId,file:await fileData(f)}));popup('ส่งสลิปแล้ว','รอแอดมินตรวจสอบ')}}
 
