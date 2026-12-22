@@ -24,7 +24,7 @@ body{font-family:'IBM Plex Sans Thai',sans-serif}
 </style>
 </head>
 <body class="bg-slate-50 text-slate-800">
-<header class="bg-[#0f4c45] text-white p-4"><div class="max-w-5xl mx-auto flex items-center gap-3"><img src="https://shakir-app.github.io/Host/favicon.png" class="w-9 h-9 rounded-lg" alt=""><a href="./" class="font-bold text-lg flex-1">บ้านเช่าและหอพัก</a><button class="btn alt text-sm" onclick="admin()"><i class="fa-solid fa-user"></i>ผู้ดูแล</button></div></header>
+<header class="bg-[#0f4c45] text-white p-4"><div class="max-w-5xl mx-auto flex items-center gap-3"><img src="https://shakir-app.github.io/Host/favicon.png" class="w-9 h-9 rounded-lg" alt=""><a href="./" class="font-bold text-lg flex-1">บ้านเช่าและหอพัก</a><button class="btn alt text-sm" onclick="admin()"><i class="fa-solid fa-user"></i>เข้าสู่ระบบ</button></div></header>
 <main id="app" class="max-w-5xl mx-auto p-4 pb-28 space-y-4"></main>
 <div id="modal" class="hidden fixed inset-0 z-20 bg-black/50 overflow-auto p-3"></div>
 <div id="load" class="hidden fixed inset-0 z-30 bg-white/60 grid place-items-center text-3xl text-[#0f4c45]"><i class="fa-solid fa-spinner fa-spin"></i></div>
@@ -83,27 +83,27 @@ function card(title,body,submit,links){
   $('#app').innerHTML=`<form class="card max-w-sm mx-auto mt-6 space-y-3"><h1 class="text-xl font-bold">${title}</h1>${body}<button class="btn w-full">${submit}</button><div class="flex justify-between text-sm">${links}</div></form>`;
 }
 function loginView(){
-  card('เข้าสู่ระบบผู้ดูแล',inp('email','อีเมล','email')+inp('password','รหัสผ่าน','password'),'เข้าสู่ระบบ',link('signupView','สมัครสมาชิก')+link('forgotView','ลืมรหัสผ่าน'));
+  card('เข้าสู่ระบบ',inp('email','อีเมล','email')+inp('password','รหัสผ่าน','password'),'เข้าสู่ระบบ',link('signupView','สมัครใช้บริการ')+link('forgotView','ลืมรหัสผ่าน'));
   $('#app form').onsubmit=async ev=>{ev.preventDefault();signed(await call('login',Object.fromEntries(new FormData(ev.target))))};
 }
 function otpView(action,title,extra){
   card(title,extra+inp('email','อีเมล','email')+`<button type="button" id="send" class="btn alt w-full">ส่งรหัสยืนยันไปที่อีเมล</button>`+inp('code','รหัส 6 หลัก')+inp('password','ตั้งรหัสผ่าน (8 ตัวขึ้นไป)','password'),action==='signup'?'สมัครสมาชิก':'ตั้งรหัสผ่านใหม่',link('loginView','กลับไปเข้าสู่ระบบ'));
   const f=$('#app form');
   $('#send').onclick=async()=>{if(!f.email.reportValidity())return;await call('otp',{email:f.email.value});toast('ส่งรหัสแล้ว ตรวจสอบอีเมลและกล่องสแปม')};
-  f.onsubmit=async ev=>{ev.preventDefault();await call(action,Object.fromEntries(new FormData(f)));loginView();toast(action==='signup'?'สมัครแล้ว รอ Super Admin อนุมัติ':'เปลี่ยนรหัสผ่านแล้ว')};
+  f.onsubmit=async ev=>{ev.preventDefault();await call(action,Object.fromEntries(new FormData(f)));loginView();toast(action==='signup'?'สมัครแล้ว รอ SuperAdmin อนุมัติ':'เปลี่ยนรหัสผ่านแล้ว')};
 }
-const signupView=()=>otpView('signup','สมัครสมาชิกใหม่',inp('name','ชื่อหอพัก / ผู้ดูแล')+inp('contact','เบอร์โทร','tel'));
+const signupView=()=>otpView('signup','สมัครใช้บริการ (เจ้าของบ้านเช่า)',inp('name','ชื่อหอพัก / ผู้ดูแล')+inp('contact','เบอร์โทร','tel'));
 const forgotView=()=>otpView('reset','ลืมรหัสผ่าน','');
 const admin=()=>token?load():loginView();
-function signed(s){token=s.token;localStorage.setItem('t',token);load()}
+function signed(s){token=s.token;tab='home';localStorage.setItem('t',token);load()}
 function logout(){localStorage.removeItem('t');token=null;loginView()}
 
 /* ---------- ผู้ดูแล ---------- */
 async function load(){D=await call('data');render()}
 const room=id=>D.rooms.find(r=>r.id===id)||{};
 function render(){
+  if(D.user.role==='super')return renderSuper();
   const tabs=[['home','chart-pie','ภาพรวม'],['rooms','door-open','ห้อง'],['income','sack-dollar','รายได้'],['set','gear','ตั้งค่า']];
-  if(D.user.role==='super')tabs.push(['admins','users','แอดมิน']);
   let h='';
   if(tab==='home'){
     const b=D.bills.filter(x=>x.month===month), sum=f=>b.filter(f).reduce((s,x)=>s+x.total,0);
@@ -124,9 +124,31 @@ function render(){
     <div class="card divide-y">${Object.keys(g).sort().reverse().map(k=>`<div class="flex justify-between py-3"><span>${k}</span><b>${baht(g[k])}</b></div>`).join('')||'ยังไม่มีรายได้'}</div>`;
   }
   if(tab==='set')h=`<div class="card flex flex-wrap gap-2"><button class="btn" onclick="profile()">พร้อมเพย์ / ติดต่อ / รหัสผ่าน</button><button class="btn alt" onclick="enablePush()"><i class="fa-solid fa-bell"></i>เปิดแจ้งเตือน</button><button class="btn ghost" onclick="logout()">ออกจากระบบ</button></div>`;
-  if(tab==='admins')h=`<button class="btn" onclick="editAdmin()">เพิ่มแอดมิน</button>${D.admins.filter(a=>a.role!=='super').map(a=>`<div class="card flex justify-between items-center gap-2"><div class="min-w-0 break-all"><b>${e(a.name)}</b><div class="text-sm">${e(a.email)} (${a.pending?'รออนุมัติ':a.active?'ใช้งาน':'ระงับ'})</div></div><button class="btn ghost" data-m="${e(a.email)}" onclick="editAdmin(this.dataset.m)">แก้ไข</button></div>`).join('')}`;
+  page(h,tabs);
+}
+function page(h,tabs){
   $('#app').innerHTML=h+`<nav class="fixed bottom-0 inset-x-0 bg-white border-t flex justify-around py-2 pb-[max(.5rem,env(safe-area-inset-bottom))]">${tabs.map(([k,i,l])=>`<button class="px-3 text-xs ${tab===k?'text-[#0f4c45] font-bold':'text-slate-400'}" onclick="tab='${k}';render()"><i class="fa-solid fa-${i} block text-xl mb-1"></i>${l}</button>`).join('')}</nav>`;
 }
+let sm='';
+const state=m=>m.pending?'รออนุมัติ':m.active?'ใช้งาน':'ระงับ';
+function renderSuper(){
+  const M=D.members, tabs=[['home','chart-pie','ภาพรวม'],['members','users','สมาชิก'],['set','gear','ตั้งค่า']];
+  const B=D.bills.filter(x=>!sm||x.month===sm), sum=(a,paid)=>a.filter(x=>(x.status==='paid')===paid).reduce((s,x)=>s+x.total,0);
+  const money=m=>{const a=B.filter(x=>x.owner===m.email);return `จ่ายแล้ว <b class="text-emerald-600">${baht(sum(a,true))}</b> ค้าง <b class="text-amber-600">${baht(sum(a,false))}</b>`};
+  const card=m=>`<div class="card space-y-2 break-all"><div class="flex justify-between gap-2"><b>${e(m.name)}</b><span class="shrink-0 text-sm">${state(m)}</span></div><div class="text-sm">${e(m.email)}<br>${e(m.contact)}<br>เช่าอยู่ ${m.rented} ว่าง ${m.vacant}<br>${money(m)}</div><div class="flex gap-2" data-m="${e(m.email)}"><button class="btn" onclick="setActive(this.parentNode.dataset.m,${!m.active})">${m.pending?'อนุมัติ':m.active?'ระงับ':'เปิดใช้งาน'}</button><button class="btn ghost" onclick="editAdmin(this.parentNode.dataset.m)">แก้ไข</button></div></div>`;
+  const list=a=>`<div class="grid3">${a.map(card).join('')||'<p>ไม่มีรายการ</p>'}</div>`;
+  let h='';
+  if(tab==='home'){
+    const stat=(l,v)=>`<div class="card"><div class="text-sm text-slate-500">${l}</div><div class="text-2xl font-bold">${v}</div></div>`;
+    h=`<h1 class="text-xl font-bold">SuperAdmin เจ้าของระบบ</h1><div class="grid grid-cols-2 gap-3 lg:grid-cols-4">${stat('สมาชิกทั้งหมด',M.length)}${stat('รออนุมัติ',M.filter(m=>m.pending).length)}${stat('ใช้งานอยู่',M.filter(m=>m.active).length)}${stat('ห้องเช่าอยู่',M.reduce((s,m)=>s+m.rented,0))}${stat('ห้องว่าง',M.reduce((s,m)=>s+m.vacant,0))}</div>
+    <div class="flex gap-2"><input type="month" class="in" aria-label="เดือนของบิล" value="${sm}" onchange="sm=this.value;render()"><button class="btn ghost shrink-0" onclick="sm='';render()">ทุกเดือน</button></div>
+    <div class="grid grid-cols-2 gap-3">${stat('ยอดจ่ายเข้ามา',baht(sum(B,true)))}${stat('ยอดค้าง / รอตรวจ',baht(sum(B,false)))}</div><h2 class="font-bold">คำขอสมัครใหม่</h2>${list(M.filter(m=>m.pending))}<h2 class="font-bold">สรุปตามเจ้าของบ้านเช่า</h2>${list(M.filter(m=>!m.pending))}`;
+  }
+  if(tab==='members')h=`<button class="btn" onclick="editAdmin()"><i class="fa-solid fa-user-plus"></i>เพิ่มเจ้าของบ้านเช่า</button>${list(M)}`;
+  if(tab==='set')h=`<div class="card flex flex-wrap gap-2"><button class="btn" onclick="profile()">ชื่อ / รหัสผ่าน</button><button class="btn ghost" onclick="logout()">ออกจากระบบ</button></div>`;
+  page(h,tabs);
+}
+function setActive(email,active){if(confirm((active?'เปิดใช้งาน ':'ระงับ ')+email+' ?'))act('admin',{email,active})}
 function editRoom(id){
   const r=id?room(id):{status:'vacant'};
   form(id?'แก้ไขห้อง':'เพิ่มห้อง',[['province','จังหวัด',r.province||'','select',[['','เลือกจังหวัด'],...PROV.map(p=>[p,p])]],['number','เลขห้อง',r.number],['detail','รายละเอียด (ไม่บังคับ)',r.detail,'area'],['photos','รูปภายนอก/ภายใน สูงสุด 4 รูป (เลือกใหม่จะแทนรูปเดิม)','','file'],['daily','ค่าเช่ารายวัน',r.daily,'number'],['monthly','ค่าเช่ารายเดือน',r.monthly,'number'],['water','ค่าน้ำต่อหน่วย',r.water,'number'],['elec','ค่าไฟต่อหน่วย',r.elec,'number'],['common','ค่าส่วนกลาง',r.common,'number'],
@@ -137,9 +159,9 @@ function makeBill(id){
   form('ออกบิลห้อง '+e(r.number),[['month','ประจำเดือน',month,'month'],['type','ประเภทค่าเช่า','m','select',[['m','รายเดือน'],['d','รายวัน']]],['days','จำนวนวัน (กรณีรายวัน)',1,'number'],['w','หน่วยน้ำที่ใช้',0,'number'],['el','หน่วยไฟที่ใช้',0,'number'],['other','ค่าอื่นๆ',0,'number']],
   d=>act('bill',{roomId:id,month:d.month,items:[{label:'ค่าเช่า',amount:d.type==='d'?r.daily*d.days:r.monthly},{label:`ค่าน้ำ ${d.w} หน่วย`,amount:r.water*d.w},{label:`ค่าไฟ ${d.el} หน่วย`,amount:r.elec*d.el},{label:'ค่าส่วนกลาง',amount:r.common},{label:'ค่าอื่นๆ',amount:d.other}]}));
 }
-function profile(){const u=D.user;form('ข้อมูลของฉัน',[['name','ชื่อหอพัก / ผู้ดูแล',u.name],['promptpay','พร้อมเพย์ (เบอร์หรือเลขบัตร)',u.promptpay],['contact','เบอร์ติดต่อ',u.contact,'tel'],['line','LINE ID',u.line],['password','รหัสผ่านใหม่ (เว้นว่างถ้าไม่เปลี่ยน)','','password']],d=>act('profile',d))}
-function editAdmin(email){const a=D.admins.find(x=>x.email===email)||{active:true};
-  form('ข้อมูลแอดมิน',[['email','Gmail',a.email,'email'],['name','ชื่อ',a.name],['password','ตั้งรหัสผ่าน (ไม่บังคับ)','','password'],['active','สถานะ',a.active?'1':'0','select',[['1','ใช้งาน'],['0','ระงับ']]]],d=>act('admin',{...d,active:d.active==='1'}))}
+function profile(){const u=D.user;if(u.role==='super')return form('บัญชีของฉัน',[['name','ชื่อ',u.name],['password','รหัสผ่านใหม่ (เว้นว่างถ้าไม่เปลี่ยน)','','password']],d=>act('profile',d));form('ข้อมูลของฉัน',[['name','ชื่อหอพัก / ผู้ดูแล',u.name],['promptpay','พร้อมเพย์ (เบอร์หรือเลขบัตร)',u.promptpay],['contact','เบอร์ติดต่อ',u.contact,'tel'],['line','LINE ID',u.line],['password','รหัสผ่านใหม่ (เว้นว่างถ้าไม่เปลี่ยน)','','password']],d=>act('profile',d))}
+function editAdmin(email){const a=D.members.find(x=>x.email===email)||{active:true};
+  form('ข้อมูลเจ้าของบ้านเช่า',[['email','Gmail',a.email,'email'],['name','ชื่อ',a.name],['contact','เบอร์โทร',a.contact,'tel'],['password','ตั้งรหัสผ่าน (ไม่บังคับ)','','password'],['active','สถานะ',a.active?'1':'0','select',[['1','ใช้งาน'],['0','ระงับ']]]],d=>act('admin',{...d,active:d.active==='1'}))}
 function review(id,ok){if(confirm(ok?'ยืนยันว่าได้รับเงินแล้ว?':'ให้ลูกค้าส่งสลิปใหม่?'))act('review',{id,ok})}
 async function viewFile(kind,id){
   const f=await call('file',{kind,id}), url=URL.createObjectURL(await (await fetch(`data:${f.type};base64,${f.data}`)).blob());
