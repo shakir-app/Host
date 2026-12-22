@@ -9,26 +9,27 @@
 <meta name="theme-color" content="#0f4c45">
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.14.5/dist/sweetalert2.all.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
 <style type="text/tailwindcss">
-body{font-family:'IBM Plex Sans Thai',sans-serif}
+body{font-family:Sarabun,sans-serif}
 .btn{@apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-semibold bg-[#0f4c45] text-white}
 .alt{@apply bg-[#f2a541] text-slate-900}
 .ghost{@apply bg-slate-100 text-slate-700}
 .card{@apply bg-white rounded-2xl border border-slate-200 p-4}
 .in{@apply w-full rounded-xl border border-slate-300 px-3 py-2.5 bg-white}
 .grid3{@apply grid gap-3 sm:grid-cols-2 lg:grid-cols-3}
+@media print{header,nav,.noprint{display:none!important}body{background:#fff}}
 </style>
 </head>
 <body class="bg-slate-50 text-slate-800">
-<header class="bg-[#0f4c45] text-white p-4"><div class="max-w-5xl mx-auto flex items-center gap-3"><img src="https://shakir-app.github.io/Host/favicon.png" class="w-9 h-9 rounded-lg" alt=""><a href="./" class="font-bold text-lg flex-1">บ้านเช่าและหอพัก</a><button class="btn alt text-sm" onclick="admin()"><i class="fa-solid fa-user"></i>เข้าสู่ระบบ</button></div></header>
+<header class="bg-[#0f4c45] text-white p-4"><div class="max-w-5xl mx-auto flex items-center gap-3"><img src="https://shakir-app.github.io/Host/favicon.png" class="w-9 h-9 rounded-lg" alt=""><a href="./" class="font-bold text-lg flex-1">บ้านเช่าและหอพัก</a><div id="hb" class="flex gap-2"></div></div></header>
 <main id="app" class="max-w-5xl mx-auto p-4 pb-28 space-y-4"></main>
 <div id="modal" class="hidden fixed inset-0 z-20 bg-black/50 overflow-auto p-3"></div>
 <div id="load" class="hidden fixed inset-0 z-30 bg-white/60 grid place-items-center text-3xl text-[#0f4c45]"><i class="fa-solid fa-spinner fa-spin"></i></div>
-<div id="toast" class="fixed z-40 top-3 inset-x-3 mx-auto max-w-sm"></div>
 <script>
 const API = 'https://script.google.com/macros/s/AKfycbzpEeldEm2cUiSUqGB5pvCRxGqAYlA6xqBtcoPH0nEhUjucb8F3KWTciTTYS6FgW6Ez/exec';
 const VAPID = 'BJZZ3Anuvzg55fTFflaGAetxdGQuOr-OGiiho__xhXx-ut3mWQjGgAK3Qx0OZYmtcZOmi1EEHjea6StWL9Vti0o';
@@ -43,14 +44,21 @@ const ST={unpaid:['ยังไม่จ่าย','bg-red-100 text-red-700'],re
 const badge=s=>`<span class="rounded-full px-3 py-1 text-sm ${ST[s][1]}">${ST[s][0]}</span>`;
 let token=localStorage.getItem('t'), D, tab='home', month=today().slice(0,7), mode='month';
 
-function toast(m){$('#toast').innerHTML=`<div class="bg-slate-900 text-white rounded-xl p-3 text-center">${e(m)}</div>`;setTimeout(()=>$('#toast').innerHTML='',3500)}
+const toast=(m,icon='info')=>Swal.fire({toast:true,position:'top',icon,titleText:String(m),timer:3500,showConfirmButton:false});
+const popup=(title,text='')=>Swal.fire({icon:'success',titleText:title,text,confirmButtonText:'ตกลง',confirmButtonColor:'#0f4c45',timer:2500});
+const ask=async t=>(await Swal.fire({icon:'question',titleText:t,showCancelButton:true,confirmButtonText:'ยืนยัน',cancelButtonText:'ยกเลิก',confirmButtonColor:'#0f4c45'})).isConfirmed;
+function header(inDash){
+  const btn=(fn,icon,l,c='alt')=>`<button class="btn ${c} text-sm" onclick="${fn}()"><i class="fa-solid fa-${icon}"></i>${l}</button>`;
+  $('#hb').innerHTML=token?(inDash?'':btn('admin','gauge','แดชบอร์ด','ghost'))+btn('askLogout','right-from-bracket','ออกจากระบบ'):btn('admin','user','เข้าสู่ระบบ');
+}
+async function askLogout(){if(await ask('ออกจากระบบ?'))logout()}
 async function call(action,d={}){
   $('#load').classList.remove('hidden');
   try{
     const r=await (await fetch(API,{method:'POST',body:JSON.stringify({...d,action,token})})).json();
     if(!r.ok){if(r.error.includes('เข้าสู่ระบบใหม่'))logout();throw Error(r.error)}
     return r.data;
-  }catch(x){toast(x.message);throw x}
+  }catch(x){toast(x.message,'error');throw x}
   finally{$('#load').classList.add('hidden')}
 }
 async function fileData(f){
@@ -60,7 +68,7 @@ async function fileData(f){
   return {type:'image/jpeg',data:c.toDataURL('image/jpeg',.82).split(',')[1]};
 }
 const b64=f=>new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.readAsDataURL(f)});
-function copy(t){navigator.clipboard.writeText(t).then(()=>toast('คัดลอกแล้ว'))}
+function copy(t){navigator.clipboard.writeText(t).then(()=>toast('คัดลอกแล้ว','success'))}
 function share(url){navigator.share?navigator.share({url}).catch(()=>{}):copy(url)}
 function close_(){$('#modal').classList.add('hidden')}
 function modal(html){$('#modal').innerHTML=`<div class="card max-w-md mx-auto my-6 space-y-3"><button class="float-right text-xl" onclick="close_()" aria-label="ปิด"><i class="fa-solid fa-xmark"></i></button>${html}</div>`;$('#modal').classList.remove('hidden')}
@@ -74,12 +82,13 @@ function form(title,fields,done){
     if(f.contract)d.contract=f.contract.files[0]?await fileData(f.contract.files[0]):null;
     await done(d)};
 }
-const act=async(a,d)=>{await call(a,d);close_();toast('บันทึกแล้ว');await load()};
+const act=async(a,d)=>{await call(a,d);close_();await load();toast('บันทึกแล้ว','success')};
 
 /* ---------- เข้าสู่ระบบ ---------- */
 const inp=(n,p,t='text')=>`<input name="${n}" type="${t}" required placeholder="${p}" class="in" ${t==='password'?'minlength="8"':''}>`;
 const link=(fn,l)=>`<button type="button" class="underline text-[#0f4c45]" onclick="${fn}()">${l}</button>`;
 function card(title,body,submit,links){
+  header(false);
   $('#app').innerHTML=`<form class="card max-w-sm mx-auto mt-6 space-y-3"><h1 class="text-xl font-bold">${title}</h1>${body}<button class="btn w-full">${submit}</button><div class="flex justify-between text-sm">${links}</div></form>`;
 }
 function loginView(){
@@ -90,12 +99,12 @@ function otpView(action,title,extra){
   card(title,extra+inp('email','อีเมล','email')+`<button type="button" id="send" class="btn alt w-full">ส่งรหัสยืนยันไปที่อีเมล</button>`+inp('code','รหัส 6 หลัก')+inp('password','ตั้งรหัสผ่าน (8 ตัวขึ้นไป)','password'),action==='signup'?'สมัครสมาชิก':'ตั้งรหัสผ่านใหม่',link('loginView','กลับไปเข้าสู่ระบบ'));
   const f=$('#app form');
   $('#send').onclick=async()=>{if(!f.email.reportValidity())return;await call('otp',{email:f.email.value});toast('ส่งรหัสแล้ว ตรวจสอบอีเมลและกล่องสแปม')};
-  f.onsubmit=async ev=>{ev.preventDefault();await call(action,Object.fromEntries(new FormData(f)));loginView();toast(action==='signup'?'สมัครแล้ว รอ SuperAdmin อนุมัติ':'เปลี่ยนรหัสผ่านแล้ว')};
+  f.onsubmit=async ev=>{ev.preventDefault();await call(action,Object.fromEntries(new FormData(f)));loginView();popup(action==='signup'?'สมัครสำเร็จ':'เปลี่ยนรหัสผ่านแล้ว',action==='signup'?'รอ SuperAdmin อนุมัติ':'เข้าสู่ระบบด้วยรหัสใหม่ได้เลย')};
 }
 const signupView=()=>otpView('signup','สมัครใช้บริการ (เจ้าของบ้านเช่า)',inp('name','ชื่อหอพัก / ผู้ดูแล')+inp('contact','เบอร์โทร','tel'));
 const forgotView=()=>otpView('reset','ลืมรหัสผ่าน','');
 const admin=()=>token?load():loginView();
-function signed(s){token=s.token;tab='home';localStorage.setItem('t',token);load()}
+function signed(s){token=s.token;tab='home';localStorage.setItem('t',token);load().then(()=>popup('เข้าสู่ระบบสำเร็จ','ยินดีต้อนรับ '+s.user.name))}
 function logout(){localStorage.removeItem('t');token=null;loginView()}
 
 /* ---------- ผู้ดูแล ---------- */
@@ -111,7 +120,7 @@ function render(){
     h=`<input type="month" class="in" value="${month}" onchange="month=this.value;render()">
     <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">${stat('เงินเข้าแล้ว',baht(sum(x=>x.status==='paid')),'text-emerald-600')}${stat('รอโอน / รอตรวจ',baht(sum(x=>x.status!=='paid')),'text-amber-600')}${stat('ห้องว่าง',D.rooms.filter(r=>r.status==='vacant').length,'')}${stat('ห้องมีผู้เช่า',D.rooms.filter(r=>r.status==='rented').length,'')}</div>
     <div class="grid3">${b.map(x=>`<div class="card space-y-2"><div class="flex justify-between"><b>ห้อง ${e(x.room)}</b>${badge(x.status)}</div><div>${e(x.tName)} ${baht(x.total)}</div><div class="flex flex-wrap gap-2">
-    <button class="btn ghost" onclick="share('${base}?bill=${x.id}')"><i class="fa-solid fa-share"></i>ส่งบิล</button>${x.slip?`<button class="btn ghost" onclick="viewFile('slip','${x.id}')">ดูสลิป</button>`:''}
+    <button class="btn ghost" onclick="share('${base}?bill=${x.id}')"><i class="fa-solid fa-share"></i>${x.status==='paid'?'ส่งใบเสร็จ':'ส่งบิล'}</button>${x.slip?`<button class="btn ghost" onclick="viewFile('slip','${x.id}')">ดูสลิป</button>`:''}
     ${x.status!=='paid'?`<button class="btn" onclick="review('${x.id}',true)">ยืนยันรับเงิน</button>`:''}${x.status==='review'?`<button class="btn alt" onclick="review('${x.id}',false)">ไม่ผ่าน</button>`:''}</div></div>`).join('')||'<p>ยังไม่มีบิลเดือนนี้ ออกบิลได้ที่เมนูห้อง</p>'}</div>`;
   }
   if(tab==='rooms')h=`<div class="flex gap-2"><button class="btn" onclick="editRoom()"><i class="fa-solid fa-plus"></i>เพิ่มห้อง</button><button class="btn alt" onclick="share('${base}?v=${D.user.uid}')"><i class="fa-solid fa-share-nodes"></i>แชร์ห้องว่างทั้งหมด</button></div>
@@ -123,10 +132,11 @@ function render(){
     h=`<select class="in" onchange="mode=this.value;render()">${[['day','รายวัน'],['month','รายเดือน'],['year','รายปี']].map(([v,l])=>`<option value="${v}" ${v===mode?'selected':''}>${l}</option>`).join('')}</select>
     <div class="card divide-y">${Object.keys(g).sort().reverse().map(k=>`<div class="flex justify-between py-3"><span>${k}</span><b>${baht(g[k])}</b></div>`).join('')||'ยังไม่มีรายได้'}</div>`;
   }
-  if(tab==='set')h=`<div class="card flex flex-wrap gap-2"><button class="btn" onclick="profile()">พร้อมเพย์ / ติดต่อ / รหัสผ่าน</button><button class="btn alt" onclick="enablePush()"><i class="fa-solid fa-bell"></i>เปิดแจ้งเตือน</button><button class="btn ghost" onclick="logout()">ออกจากระบบ</button></div>`;
+  if(tab==='set')h=`<div class="card flex flex-wrap gap-2"><button class="btn" onclick="profile()">พร้อมเพย์ / ติดต่อ / รหัสผ่าน</button><button class="btn alt" onclick="enablePush()"><i class="fa-solid fa-bell"></i>เปิดแจ้งเตือน</button></div>`;
   page(h,tabs);
 }
 function page(h,tabs){
+  header(true);
   $('#app').innerHTML=h+`<nav class="fixed bottom-0 inset-x-0 bg-white border-t flex justify-around py-2 pb-[max(.5rem,env(safe-area-inset-bottom))]">${tabs.map(([k,i,l])=>`<button class="px-3 text-xs ${tab===k?'text-[#0f4c45] font-bold':'text-slate-400'}" onclick="tab='${k}';render()"><i class="fa-solid fa-${i} block text-xl mb-1"></i>${l}</button>`).join('')}</nav>`;
 }
 let sm='';
@@ -145,10 +155,10 @@ function renderSuper(){
     <div class="grid grid-cols-2 gap-3">${stat('ยอดจ่ายเข้ามา',baht(sum(B,true)))}${stat('ยอดค้าง / รอตรวจ',baht(sum(B,false)))}</div><h2 class="font-bold">คำขอสมัครใหม่</h2>${list(M.filter(m=>m.pending))}<h2 class="font-bold">สรุปตามเจ้าของบ้านเช่า</h2>${list(M.filter(m=>!m.pending))}`;
   }
   if(tab==='members')h=`<button class="btn" onclick="editAdmin()"><i class="fa-solid fa-user-plus"></i>เพิ่มเจ้าของบ้านเช่า</button>${list(M)}`;
-  if(tab==='set')h=`<div class="card flex flex-wrap gap-2"><button class="btn" onclick="profile()">ชื่อ / รหัสผ่าน</button><button class="btn ghost" onclick="logout()">ออกจากระบบ</button></div>`;
+  if(tab==='set')h=`<div class="card flex flex-wrap gap-2"><button class="btn" onclick="profile()">ชื่อ / รหัสผ่าน</button></div>`;
   page(h,tabs);
 }
-function setActive(email,active){if(confirm((active?'เปิดใช้งาน ':'ระงับ ')+email+' ?'))act('admin',{email,active})}
+async function setActive(email,active){if(await ask((active?'เปิดใช้งาน ':'ระงับ ')+email+' ?'))act('admin',{email,active})}
 function editRoom(id){
   const r=id?room(id):{status:'vacant'};
   form(id?'แก้ไขห้อง':'เพิ่มห้อง',[['province','จังหวัด',r.province||'','select',[['','เลือกจังหวัด'],...PROV.map(p=>[p,p])]],['number','เลขห้อง',r.number],['detail','รายละเอียด (ไม่บังคับ)',r.detail,'area'],['photos','รูปภายนอก/ภายใน สูงสุด 4 รูป (เลือกใหม่จะแทนรูปเดิม)','','file'],['daily','ค่าเช่ารายวัน',r.daily,'number'],['monthly','ค่าเช่ารายเดือน',r.monthly,'number'],['water','ค่าน้ำต่อหน่วย',r.water,'number'],['elec','ค่าไฟต่อหน่วย',r.elec,'number'],['common','ค่าส่วนกลาง',r.common,'number'],
@@ -162,7 +172,7 @@ function makeBill(id){
 function profile(){const u=D.user;if(u.role==='super')return form('บัญชีของฉัน',[['name','ชื่อ',u.name],['password','รหัสผ่านใหม่ (เว้นว่างถ้าไม่เปลี่ยน)','','password']],d=>act('profile',d));form('ข้อมูลของฉัน',[['name','ชื่อหอพัก / ผู้ดูแล',u.name],['promptpay','พร้อมเพย์ (เบอร์หรือเลขบัตร)',u.promptpay],['contact','เบอร์ติดต่อ',u.contact,'tel'],['line','LINE ID',u.line],['password','รหัสผ่านใหม่ (เว้นว่างถ้าไม่เปลี่ยน)','','password']],d=>act('profile',d))}
 function editAdmin(email){const a=D.members.find(x=>x.email===email)||{active:true};
   form('ข้อมูลเจ้าของบ้านเช่า',[['email','Gmail',a.email,'email'],['name','ชื่อ',a.name],['contact','เบอร์โทร',a.contact,'tel'],['password','ตั้งรหัสผ่าน (ไม่บังคับ)','','password'],['active','สถานะ',a.active?'1':'0','select',[['1','ใช้งาน'],['0','ระงับ']]]],d=>act('admin',{...d,active:d.active==='1'}))}
-function review(id,ok){if(confirm(ok?'ยืนยันว่าได้รับเงินแล้ว?':'ให้ลูกค้าส่งสลิปใหม่?'))act('review',{id,ok})}
+async function review(id,ok){if(await ask(ok?'ยืนยันว่าได้รับเงินแล้ว?':'ให้ลูกค้าส่งสลิปใหม่?'))act('review',{id,ok})}
 async function viewFile(kind,id){
   const f=await call('file',{kind,id}), url=URL.createObjectURL(await (await fetch(`data:${f.type};base64,${f.data}`)).blob());
   modal(f.type==='application/pdf'?`<a class="btn" href="${url}" download="file.pdf">ดาวน์โหลด PDF</a>`:`<img src="${url}" class="w-full">`);
@@ -179,6 +189,7 @@ async function enablePush(){
 /* ---------- ลิงก์สาธารณะ ---------- */
 const contact=o=>`<div class="flex gap-2">${o.contact?`<a class="btn" href="tel:${e(o.contact)}"><i class="fa-solid fa-phone"></i>โทรนัดดูห้อง</a>`:''}${o.line?`<a class="btn alt" target="_blank" rel="noopener" href="https://line.me/ti/p/~${encodeURIComponent(o.line)}"><i class="fa-brands fa-line"></i>LINE</a>`:''}</div>`;
 async function vacantView(){
+  header(false);
   const v=await call('vacant',{owner:q.get('v'),room:q.get('room')});
   const provs=[...new Set(v.rooms.map(r=>r.province).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'th'));
   window.filter=()=>{const t=$('#ft').value,p=$('#pv').value,min=+$('#min').value,max=+$('#max').value||Infinity;
@@ -194,9 +205,11 @@ function promptpay(id,amt){
   return s+c.toString(16).toUpperCase().padStart(4,'0');
 }
 async function billView(d){
+  header(false);
   d=d||await call('bill',{id:q.get('bill')});
   const {bill:b,room:r,owner:o,tenant}=d;let qr='';
   if(o.promptpay&&b.status!=='paid'){const c=qrcode(0,'M');c.addData(promptpay(o.promptpay,b.total));c.make();qr=c.createDataURL(8,16)}
+  if(b.status==='paid')return receipt(d);
   const pick=(label,icon,cap)=>`<label class="btn ${cap?'':'ghost'} cursor-pointer"><i class="fa-solid fa-${icon}"></i>${label}<input type="file" accept="image/*" ${cap?'capture="environment"':''} class="hidden" onchange="sendSlip(this.files[0])"></label>`;
   $('#app').innerHTML=`<div class="max-w-md mx-auto space-y-4">
   <div class="card space-y-2"><div class="flex justify-between"><h1 class="text-xl font-bold">ห้อง ${e(r.number)}</h1>${badge(b.status)}</div><p>${e(tenant.name)}<br>${e(tenant.idcard)}</p><p class="text-sm">${e(r.detail)}</p><p>ประจำเดือน ${e(b.month)}</p>
@@ -205,9 +218,21 @@ async function billView(d){
   ${b.status!=='paid'?`<div class="card space-y-3 text-center">${qr?`<img src="${qr}" class="w-56 mx-auto" alt="QR พร้อมเพย์"><p>พร้อมเพย์ <b>${e(o.promptpay)}</b></p><div class="flex justify-center gap-2"><button class="btn ghost" data-p="${e(o.promptpay)}" onclick="copy(this.dataset.p)">คัดลอก</button><a class="btn ghost" href="${qr}" download="promptpay-qr.gif">บันทึก QR</a></div>`:''}
   <div class="flex justify-center gap-2">${pick('ถ่ายสลิป','camera',true)}${pick('อัปโหลดสลิป','upload')}</div>${b.status==='review'?'<p class="text-amber-700">ส่งสลิปแล้ว รอแอดมินตรวจสอบ</p>':''}</div>`:''}
   <div class="card"><h2 class="font-bold">ติดต่อผู้ดูแล</h2>${contact(o).replace('โทรนัดดูห้อง','โทร')}</div>
-  <div class="card"><h2 class="font-bold">รายการย้อนหลัง</h2>${d.history.map(h=>`<a class="flex justify-between py-2 border-b" href="?bill=${h.id}"><span>${h.month} ${baht(h.total)}</span>${badge(h.status)}</a>`).join('')}</div></div>`;
+  ${historyCard(d)}</div>`;
 }
-async function sendSlip(f){if(f){billView(await call('slip',{id:q.get('bill'),file:await fileData(f)}));toast('ส่งสลิปแล้ว')}}
+function historyCard(d){
+  return `<div class="card noprint"><h2 class="font-bold">ประวัติรายเดือนและใบเสร็จ</h2>${d.history.map(h=>`<a class="flex justify-between items-center gap-2 py-3 border-b" href="?bill=${h.id}"><span>${e(h.month)}<br><b>${baht(h.total)}</b></span>${h.status==='paid'?`<span class="btn ghost text-sm"><i class="fa-solid fa-receipt"></i>ใบเสร็จ</span>`:badge(h.status)}</a>`).join('')}</div>`;
+}
+function receipt(d){
+  const {bill:b,room:r,owner:o,tenant}=d, row=(l,v)=>`<div class="flex justify-between gap-3"><span>${l}</span><span class="text-right">${v}</span></div>`;
+  $('#app').innerHTML=`<div class="max-w-md mx-auto space-y-4"><div class="card space-y-2">
+  <div class="text-center"><i class="fa-solid fa-circle-check text-4xl text-emerald-600"></i><h1 class="text-2xl font-bold">ใบเสร็จรับเงิน</h1><p>${e(o.name)}<br>${e(o.contact)}</p></div>
+  ${row('เลขที่',e(b.month.replace('-',''))+'-'+e(b.id.slice(0,6).toUpperCase()))}${row('วันที่รับชำระ',b.paidAt?new Date(b.paidAt).toLocaleDateString('th-TH',{dateStyle:'long'}):'-')}${row('ผู้เช่า',e(tenant.name))}${row('ห้อง',e(r.number))}${row('ประจำเดือน',e(b.month))}
+  <div class="border-t border-dashed pt-2 space-y-1">${b.items.map(i=>row(e(i.label),baht(i.amount))).join('')}</div>
+  <div class="border-t pt-2 text-2xl font-bold">${row('รวมทั้งสิ้น',baht(b.total))}</div><p class="text-center">${badge('paid')}</p></div>
+  <button class="btn w-full noprint" onclick="print()"><i class="fa-solid fa-print"></i>พิมพ์ / บันทึก PDF</button>${historyCard(d)}</div>`;
+}
+async function sendSlip(f){if(f){billView(await call('slip',{id:q.get('bill'),file:await fileData(f)}));popup('ส่งสลิปแล้ว','รอแอดมินตรวจสอบ')}}
 
 if('serviceWorker' in navigator)navigator.serviceWorker.register('firebase-messaging-sw.js');
 q.has('bill')?billView():q.has('admin')?admin():vacantView();
