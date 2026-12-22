@@ -127,12 +127,12 @@ function render(){
     <div class="card"><i class="fa-solid fa-calendar-check text-blue-600"></i> ${untilText(D.user.until)}</div>
     <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">${stat('เงินเข้าแล้ว',baht(sum(x=>x.status==='paid')),'text-blue-600')}${stat('รอโอน / รอตรวจ',baht(sum(x=>x.status!=='paid')),'text-sky-500')}${stat('ห้องว่าง',D.rooms.filter(r=>r.status==='vacant').length,'')}${stat('ห้องมีผู้เช่า',D.rooms.filter(r=>r.status==='rented').length,'')}</div>${chartBox}
     <div class="grid3">${b.map(x=>`<div class="card space-y-2"><div class="flex justify-between"><b>ห้อง ${e(x.room)}</b>${badge(x.status)}</div><div>${e(x.tName)} ${baht(x.total)}</div><div class="flex flex-wrap gap-2">
-    <button class="btn ghost" onclick="share('${base}?id=${D.user.slug}/${x.roomId.slice(0,6)}/${x.tk.slice(0,12)}&m=${x.month}')"><i class="fa-solid fa-share"></i>${x.status==='paid'?'ส่งใบเสร็จ':'ส่งบิล'}</button>${x.slip?`<button class="btn ghost" onclick="viewFile('slip','${x.id}')">ดูสลิป</button>`:''}
+    <button class="btn ghost" onclick="share('${base}?id=${D.user.slug}/${x.roomId.slice(0,6)}/${x.tk.slice(0,12)}&m=${x.month}')"><i class="fa-solid fa-share"></i>${x.status==='paid'?'ส่งใบเสร็จ':'ส่งบิล'}</button>${x.status!=='paid'?`<button class="btn ghost text-red-600" onclick="remove('delBill','${x.id}')">ลบบิล</button>`:''}${x.slip?`<button class="btn ghost" onclick="viewFile('slip','${x.id}')">ดูสลิป</button>`:''}
     ${x.status!=='paid'?`<button class="btn" onclick="review('${x.id}',true)">ยืนยันรับเงิน</button>`:''}${x.status==='review'?`<button class="btn alt" onclick="review('${x.id}',false)">ไม่ผ่าน</button>`:''}</div></div>`).join('')||'<p>ยังไม่มีบิลเดือนนี้ ออกบิลได้ที่เมนูห้อง</p>'}</div>`;
   }
   if(tab==='rooms')h=`<div class="flex gap-2"><button class="btn" onclick="editRoom()"><i class="fa-solid fa-plus"></i>เพิ่มห้อง</button><button class="btn alt" onclick="share('${base}?id=${D.user.slug}')"><i class="fa-solid fa-share-nodes"></i>แชร์ห้องว่างทั้งหมด</button></div>
     <div class="grid3">${D.rooms.map(r=>`<div class="card space-y-2">${r.images[0]?`<img src="${e(r.images[0])}" class="h-36 w-full object-cover rounded-xl">`:''}<div class="flex justify-between"><b class="text-lg">ห้อง ${e(r.number)}</b><span>${r.status==='rented'?'เช่าอยู่':'ว่าง'}</span></div><div class="text-sm">${e(r.tName)} ${e(r.tPhone)}</div><div class="flex flex-wrap gap-2">
-    <button class="btn ghost" onclick="editRoom('${r.id}')">แก้ไข</button>${r.status==='rented'?`<button class="btn" onclick="makeBill('${r.id}')">ออกบิล</button>`:`<button class="btn alt" onclick="share('${base}?id=${D.user.slug}/${r.id.slice(0,6)}')">แชร์ห้องนี้</button>`}${r.contract?`<button class="btn ghost" onclick="viewFile('contract','${r.id}')">สัญญา</button>`:''}</div></div>`).join('')}</div>`;
+    <button class="btn ghost" onclick="editRoom('${r.id}')">แก้ไข</button>${r.status!=='rented'?`<button class="btn ghost text-red-600" onclick="remove('delRoom','${r.id}')">ลบ</button>`:''}${r.status==='rented'?`<button class="btn" onclick="makeBill('${r.id}')">ออกบิล</button>`:`<button class="btn alt" onclick="share('${base}?id=${D.user.slug}/${r.id.slice(0,6)}')">แชร์ห้องนี้</button>`}${r.contract?`<button class="btn ghost" onclick="viewFile('contract','${r.id}')">สัญญา</button>`:''}</div></div>`).join('')}</div>`;
   if(tab==='income'){
     const n={day:10,month:7,year:4}[mode],g={};
     D.bills.filter(x=>x.status==='paid').forEach(x=>g[x.paidAt.slice(0,n)]=(g[x.paidAt.slice(0,n)]||0)+x.total);
@@ -173,18 +173,21 @@ async function setActive(email,active){if(await ask((active?'เปิดใช�
 function editRoom(id){
   const r=id?room(id):{status:'vacant'};
   form(id?'แก้ไขห้อง':'เพิ่มห้อง',[['province','จังหวัด',r.province||'','select',[['','เลือกจังหวัด'],...PROV.map(p=>[p,p])]],['number','เลขห้อง',r.number],['detail','รายละเอียด (ไม่บังคับ)',r.detail,'area'],['photos','รูปภายนอก/ภายใน สูงสุด 10 รูป (เลือกใหม่จะแทนรูปเดิม)','','file'],['daily','ค่าเช่ารายวัน',r.daily,'number'],['monthly','ค่าเช่ารายเดือน',r.monthly,'number'],['water','ค่าน้ำต่อหน่วย',r.water,'number'],['elec','ค่าไฟต่อหน่วย',r.elec,'number'],['common','ค่าส่วนกลาง',r.common,'number'],
-  ['status','สถานะ',r.status,'select',[['vacant','ว่าง'],['rented','เช่าอยู่']]],['tName','ชื่อ-สกุลผู้เช่า',r.tName],['tId','เลขบัตรประชาชน',r.tId],['tPhone','เบอร์ผู้เช่า',r.tPhone,'tel'],['contract','ไฟล์สัญญา (ถ้ามี)','','file']],d=>act('room',{...d,id}));
+  ['status','สถานะ',r.status,'select',[['vacant','ว่าง'],['rented','เช่าอยู่']]],['tName','ชื่อ-สกุลผู้เช่า',r.tName],['tId','เลขบัตรประชาชน',r.tId],['tPhone','เบอร์ผู้เช่า',r.tPhone,'tel'],['contract','ไฟล์สัญญา (ถ้ามี)','','file']],async d=>{
+    if(r.status==='rented'&&d.status==='vacant'&&!await ask('ผู้เช่าย้ายออก? ข้อมูลผู้เช่า ไฟล์สัญญา และรูปสลิปของห้องนี้จะถูกลบ'))return;
+    await act('room',{...d,id})});
 }
 function makeBill(id){
   const r=room(id);
   form('ออกบิลห้อง '+e(r.number),[['month','ประจำเดือน',month,'month'],['type','ประเภทค่าเช่า','m','select',[['m','รายเดือน'],['d','รายวัน']]],['days','จำนวนวัน (กรณีรายวัน)',1,'number'],['w','หน่วยน้ำที่ใช้',0,'number'],['el','หน่วยไฟที่ใช้',0,'number'],['other','ค่าอื่นๆ',0,'number']],
-  d=>act('bill',{roomId:id,month:d.month,items:[{label:'ค่าเช่า',amount:d.type==='d'?r.daily*d.days:r.monthly},{label:`ค่าน้ำ ${d.w} หน่วย`,amount:r.water*d.w},{label:`ค่าไฟ ${d.el} หน่วย`,amount:r.elec*d.el},{label:'ค่าส่วนกลาง',amount:r.common},{label:'ค่าอื่นๆ',amount:d.other}]}));
+  d=>act('makeBill',{roomId:id,month:d.month,items:[{label:'ค่าเช่า',amount:d.type==='d'?r.daily*d.days:r.monthly},{label:`ค่าน้ำ ${d.w} หน่วย`,amount:r.water*d.w},{label:`ค่าไฟ ${d.el} หน่วย`,amount:r.elec*d.el},{label:'ค่าส่วนกลาง',amount:r.common},{label:'ค่าอื่นๆ',amount:d.other}]}));
 }
 function profile(){const u=D.user;if(u.role==='super')return form('บัญชีของฉัน',[['name','ชื่อ',u.name],['password','รหัสผ่านใหม่ (เว้นว่างถ้าไม่เปลี่ยน)','','password']],d=>act('profile',d));form('ข้อมูลของฉัน',[['slug','ID ลิงก์สั้นของคุณ (a-z 0-9 - ยาว 3-20)',u.slug],['name','ชื่อหอพัก / ผู้ดูแล',u.name],['fb','Facebook (ชื่อเพจ หรือลิงก์)',u.fb],['promptpay','พร้อมเพย์ (เบอร์หรือเลขบัตร)',u.promptpay],['contact','เบอร์ติดต่อ',u.contact,'tel'],['line','LINE (ID, @บัญชีทางการ หรือลิงก์)',u.line],['password','รหัสผ่านใหม่ (เว้นว่างถ้าไม่เปลี่ยน)','','password']],d=>act('profile',d))}
 function editAdmin(email){const a=D.members.find(x=>x.email===email)||{active:true};
   form('ข้อมูลเจ้าของบ้านเช่า',[['email','Gmail',a.email,'email'],['name','ชื่อ',a.name],['contact','เบอร์โทร',a.contact,'tel'],['until','ใช้งานได้ถึง (เว้นว่าง = ไม่จำกัด)',a.until||'','date'],['add','หรือต่ออายุเพิ่ม','0','select',[['0','ไม่ต่อ'],['1','1 เดือน'],['6','6 เดือน'],['12','1 ปี']]],['password','ตั้งรหัสผ่าน (ไม่บังคับ)','','password'],['active','สถานะ',a.active?'1':'0','select',[['1','ใช้งาน'],['0','ระงับ']]]],d=>{
     if(+d.add){const t=new Date(d.until>today()?d.until:today());t.setUTCMonth(t.getUTCMonth()+ +d.add);d.until=t.toISOString().slice(0,10)}
     return act('admin',{...d,active:d.active==='1'})})}
+async function remove(action,id){if(await ask('ลบรายการนี้และไฟล์ที่แนบทั้งหมด?'))act(action,{id})}
 async function review(id,ok){if(await ask(ok?'ยืนยันว่าได้รับเงินแล้ว?':'ให้ลูกค้าส่งสลิปใหม่?'))act('review',{id,ok})}
 async function viewFile(kind,id){
   const f=await call('file',{kind,id}), url=URL.createObjectURL(await (await fetch(`data:${f.type};base64,${f.data}`)).blob());
