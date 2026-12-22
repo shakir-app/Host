@@ -6,18 +6,19 @@
 <link rel="icon" href="https://shakir-app.github.io/Host/favicon.png">
 <link rel="apple-touch-icon" href="https://shakir-app.github.io/Host/favicon.png">
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#0f4c45">
+<meta name="theme-color" content="#1d6fdc">
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap">
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.14.5/dist/sweetalert2.all.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
 <style type="text/tailwindcss">
 body{font-family:Sarabun,sans-serif}
-.btn{@apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-semibold bg-[#0f4c45] text-white}
-.alt{@apply bg-[#f2a541] text-slate-900}
+.btn{@apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-semibold bg-[#1d6fdc] text-white}
+.alt{@apply bg-sky-100 text-sky-900}
 .ghost{@apply bg-slate-100 text-slate-700}
 .card{@apply bg-white rounded-2xl border border-slate-200 p-4}
 .in{@apply w-full rounded-xl border border-slate-300 px-3 py-2.5 bg-white}
@@ -25,11 +26,11 @@ body{font-family:Sarabun,sans-serif}
 @media print{header,nav,.noprint{display:none!important}body{background:#fff}}
 </style>
 </head>
-<body class="bg-slate-50 text-slate-800">
-<header class="bg-[#0f4c45] text-white p-4"><div class="max-w-5xl mx-auto flex items-center gap-3"><img src="https://shakir-app.github.io/Host/favicon.png" class="w-9 h-9 rounded-lg" alt=""><a href="./" class="font-bold text-lg flex-1">บ้านเช่าและหอพัก</a><div id="hb" class="flex gap-2"></div></div></header>
+<body class="bg-sky-50 text-slate-800">
+<header class="bg-[#1d6fdc] text-white p-4"><div class="max-w-5xl mx-auto flex items-center gap-3"><img src="https://shakir-app.github.io/Host/favicon.png" class="w-9 h-9 rounded-lg" alt=""><a href="./" class="font-bold text-lg flex-1">บ้านเช่าและหอพัก</a><div id="hb" class="flex gap-2"></div></div></header>
 <main id="app" class="max-w-5xl mx-auto p-4 pb-28 space-y-4"></main>
 <div id="modal" class="hidden fixed inset-0 z-20 bg-black/50 overflow-auto p-3"></div>
-<div id="load" class="hidden fixed inset-0 z-30 bg-white/60 grid place-items-center text-3xl text-[#0f4c45]"><i class="fa-solid fa-spinner fa-spin"></i></div>
+<div id="load" class="hidden fixed inset-0 z-30 bg-white/60 grid place-items-center text-3xl text-[#1d6fdc]"><i class="fa-solid fa-spinner fa-spin"></i></div>
 <script>
 const API = 'https://script.google.com/macros/s/AKfycbzpEeldEm2cUiSUqGB5pvCRxGqAYlA6xqBtcoPH0nEhUjucb8F3KWTciTTYS6FgW6Ez/exec';
 const VAPID = 'BJZZ3Anuvzg55fTFflaGAetxdGQuOr-OGiiho__xhXx-ut3mWQjGgAK3Qx0OZYmtcZOmi1EEHjea6StWL9Vti0o';
@@ -45,8 +46,8 @@ const badge=s=>`<span class="rounded-full px-3 py-1 text-sm ${ST[s][1]}">${ST[s]
 let token=localStorage.getItem('t'), D, tab='home', month=today().slice(0,7), mode='month';
 
 const toast=(m,icon='info')=>Swal.fire({toast:true,position:'top',icon,titleText:String(m),timer:3500,showConfirmButton:false});
-const popup=(title,text='')=>Swal.fire({icon:'success',titleText:title,text,confirmButtonText:'ตกลง',confirmButtonColor:'#0f4c45',timer:2500});
-const ask=async t=>(await Swal.fire({icon:'question',titleText:t,showCancelButton:true,confirmButtonText:'ยืนยัน',cancelButtonText:'ยกเลิก',confirmButtonColor:'#0f4c45'})).isConfirmed;
+const popup=(title,text='')=>Swal.fire({icon:'success',titleText:title,text,confirmButtonText:'ตกลง',confirmButtonColor:'#1d6fdc',timer:2500});
+const ask=async t=>(await Swal.fire({icon:'question',titleText:t,showCancelButton:true,confirmButtonText:'ยืนยัน',cancelButtonText:'ยกเลิก',confirmButtonColor:'#1d6fdc'})).isConfirmed;
 function header(inDash){
   const btn=(fn,icon,l,c='alt')=>`<button class="btn ${c} text-sm" onclick="${fn}()"><i class="fa-solid fa-${icon}"></i>${l}</button>`;
   $('#hb').innerHTML=token?(inDash?'':btn('admin','gauge','แดชบอร์ด','ghost'))+btn('askLogout','right-from-bracket','ออกจากระบบ'):btn('admin','user','เข้าสู่ระบบ');
@@ -86,7 +87,7 @@ const act=async(a,d)=>{await call(a,d);close_();await load();toast('บันท
 
 /* ---------- เข้าสู่ระบบ ---------- */
 const inp=(n,p,t='text')=>`<input name="${n}" type="${t}" required placeholder="${p}" class="in" ${t==='password'?'minlength="8"':''}>`;
-const link=(fn,l)=>`<button type="button" class="underline text-[#0f4c45]" onclick="${fn}()">${l}</button>`;
+const link=(fn,l)=>`<button type="button" class="underline text-[#1d6fdc]" onclick="${fn}()">${l}</button>`;
 function card(title,body,submit,links){
   header(false);
   $('#app').innerHTML=`<form class="card max-w-sm mx-auto mt-6 space-y-3"><h1 class="text-xl font-bold">${title}</h1>${body}<button class="btn w-full">${submit}</button><div class="flex justify-between text-sm">${links}</div></form>`;
@@ -96,10 +97,14 @@ function loginView(){
   $('#app form').onsubmit=async ev=>{ev.preventDefault();signed(await call('login',Object.fromEntries(new FormData(ev.target))))};
 }
 function otpView(action,title,extra){
-  card(title,extra+inp('email','อีเมล','email')+`<button type="button" id="send" class="btn alt w-full">ส่งรหัสยืนยันไปที่อีเมล</button>`+inp('code','รหัส 6 หลัก')+inp('password','ตั้งรหัสผ่าน (8 ตัวขึ้นไป)','password'),action==='signup'?'สมัครสมาชิก':'ตั้งรหัสผ่านใหม่',link('loginView','กลับไปเข้าสู่ระบบ'));
+  card(title,extra+inp('email','อีเมล','email')+`<button type="button" id="send" class="btn alt w-full">ส่งรหัสยืนยันไปที่อีเมล</button>`+`<div class="rounded-2xl border-2 border-dashed border-blue-300 bg-blue-50 p-3 space-y-2"><label for="code" class="block text-center text-sm">รหัสยืนยัน 6 หลัก</label><input id="code" name="code" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="••••••" class="in text-center text-3xl font-bold tracking-[.4em] text-blue-900"><button type="button" class="btn ghost w-full" onclick="pasteCode()"><i class="fa-solid fa-paste"></i>วางรหัสที่คัดลอกมา</button></div>`+inp('password','ตั้งรหัสผ่าน (8 ตัวขึ้นไป)','password'),action==='signup'?'สมัครสมาชิก':'ตั้งรหัสผ่านใหม่',link('loginView','กลับไปเข้าสู่ระบบ'));
   const f=$('#app form');
   $('#send').onclick=async()=>{if(!f.email.reportValidity())return;await call('otp',{email:f.email.value});toast('ส่งรหัสแล้ว ตรวจสอบอีเมลและกล่องสแปม')};
   f.onsubmit=async ev=>{ev.preventDefault();await call(action,Object.fromEntries(new FormData(f)));loginView();popup(action==='signup'?'สมัครสำเร็จ':'เปลี่ยนรหัสผ่านแล้ว',action==='signup'?'รอ SuperAdmin อนุมัติ':'เข้าสู่ระบบด้วยรหัสใหม่ได้เลย')};
+}
+async function pasteCode(){
+  try{const m=(await navigator.clipboard.readText()).match(/\d{6}/);if(m)$('#code').value=m[0];else toast('ไม่พบรหัส 6 หลัก','warning')}
+  catch{toast('กดค้างที่ช่องแล้วเลือกวาง')}
 }
 const signupView=()=>otpView('signup','สมัครใช้บริการ (เจ้าของบ้านเช่า)',inp('name','ชื่อหอพัก / ผู้ดูแล')+inp('contact','เบอร์โทร','tel'));
 const forgotView=()=>otpView('reset','ลืมรหัสผ่าน','');
@@ -118,7 +123,8 @@ function render(){
     const b=D.bills.filter(x=>x.month===month), sum=f=>b.filter(f).reduce((s,x)=>s+x.total,0);
     const stat=(l,v,c)=>`<div class="card"><div class="text-sm text-slate-500">${l}</div><div class="text-2xl font-bold ${c}">${v}</div></div>`;
     h=`<input type="month" class="in" value="${month}" onchange="month=this.value;render()">
-    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">${stat('เงินเข้าแล้ว',baht(sum(x=>x.status==='paid')),'text-emerald-600')}${stat('รอโอน / รอตรวจ',baht(sum(x=>x.status!=='paid')),'text-amber-600')}${stat('ห้องว่าง',D.rooms.filter(r=>r.status==='vacant').length,'')}${stat('ห้องมีผู้เช่า',D.rooms.filter(r=>r.status==='rented').length,'')}</div>
+    <div class="card"><i class="fa-solid fa-calendar-check text-blue-600"></i> ${untilText(D.user.until)}</div>
+    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">${stat('เงินเข้าแล้ว',baht(sum(x=>x.status==='paid')),'text-blue-600')}${stat('รอโอน / รอตรวจ',baht(sum(x=>x.status!=='paid')),'text-sky-500')}${stat('ห้องว่าง',D.rooms.filter(r=>r.status==='vacant').length,'')}${stat('ห้องมีผู้เช่า',D.rooms.filter(r=>r.status==='rented').length,'')}</div>${chartBox}
     <div class="grid3">${b.map(x=>`<div class="card space-y-2"><div class="flex justify-between"><b>ห้อง ${e(x.room)}</b>${badge(x.status)}</div><div>${e(x.tName)} ${baht(x.total)}</div><div class="flex flex-wrap gap-2">
     <button class="btn ghost" onclick="share('${base}?bill=${x.id}')"><i class="fa-solid fa-share"></i>${x.status==='paid'?'ส่งใบเสร็จ':'ส่งบิล'}</button>${x.slip?`<button class="btn ghost" onclick="viewFile('slip','${x.id}')">ดูสลิป</button>`:''}
     ${x.status!=='paid'?`<button class="btn" onclick="review('${x.id}',true)">ยืนยันรับเงิน</button>`:''}${x.status==='review'?`<button class="btn alt" onclick="review('${x.id}',false)">ไม่ผ่าน</button>`:''}</div></div>`).join('')||'<p>ยังไม่มีบิลเดือนนี้ ออกบิลได้ที่เมนูห้อง</p>'}</div>`;
@@ -134,29 +140,33 @@ function render(){
   }
   if(tab==='set')h=`<div class="card flex flex-wrap gap-2"><button class="btn" onclick="profile()">พร้อมเพย์ / ติดต่อ / รหัสผ่าน</button><button class="btn alt" onclick="enablePush()"><i class="fa-solid fa-bell"></i>เปิดแจ้งเตือน</button></div>`;
   page(h,tabs);
+  if(tab==='home')draw(D.bills,D.rooms.filter(r=>r.status==='rented').length,D.rooms.filter(r=>r.status==='vacant').length);
 }
 function page(h,tabs){
   header(true);
-  $('#app').innerHTML=h+`<nav class="fixed bottom-0 inset-x-0 bg-white border-t flex justify-around py-2 pb-[max(.5rem,env(safe-area-inset-bottom))]">${tabs.map(([k,i,l])=>`<button class="px-3 text-xs ${tab===k?'text-[#0f4c45] font-bold':'text-slate-400'}" onclick="tab='${k}';render()"><i class="fa-solid fa-${i} block text-xl mb-1"></i>${l}</button>`).join('')}</nav>`;
+  $('#app').innerHTML=h+`<nav class="fixed bottom-0 inset-x-0 bg-white border-t flex justify-around py-2 pb-[max(.5rem,env(safe-area-inset-bottom))]">${tabs.map(([k,i,l])=>`<button class="px-3 text-xs ${tab===k?'text-[#1d6fdc] font-bold':'text-slate-400'}" onclick="tab='${k}';render()"><i class="fa-solid fa-${i} block text-xl mb-1"></i>${l}</button>`).join('')}</nav>`;
 }
 let sm='';
 const state=m=>m.pending?'รออนุมัติ':m.active?'ใช้งาน':'ระงับ';
 function renderSuper(){
-  const M=D.members, tabs=[['home','chart-pie','ภาพรวม'],['members','users','สมาชิก'],['set','gear','ตั้งค่า']];
+  const M=D.members, tabs=[['home','chart-pie','ภาพรวม'],['members','users','สมาชิก'],['push','bell','แจ้งเตือน'],['set','gear','ตั้งค่า']];
   const B=D.bills.filter(x=>!sm||x.month===sm), sum=(a,paid)=>a.filter(x=>(x.status==='paid')===paid).reduce((s,x)=>s+x.total,0);
-  const money=m=>{const a=B.filter(x=>x.owner===m.email);return `จ่ายแล้ว <b class="text-emerald-600">${baht(sum(a,true))}</b> ค้าง <b class="text-amber-600">${baht(sum(a,false))}</b>`};
-  const card=m=>`<div class="card space-y-2 break-all"><div class="flex justify-between gap-2"><b>${e(m.name)}</b><span class="shrink-0 text-sm">${state(m)}</span></div><div class="text-sm">${e(m.email)}<br>${e(m.contact)}<br>เช่าอยู่ ${m.rented} ว่าง ${m.vacant}<br>${money(m)}</div><div class="flex gap-2" data-m="${e(m.email)}"><button class="btn" onclick="setActive(this.parentNode.dataset.m,${!m.active})">${m.pending?'อนุมัติ':m.active?'ระงับ':'เปิดใช้งาน'}</button><button class="btn ghost" onclick="editAdmin(this.parentNode.dataset.m)">แก้ไข</button></div></div>`;
+  const money=m=>{const a=B.filter(x=>x.owner===m.email);return `จ่ายแล้ว <b class="text-blue-600">${baht(sum(a,true))}</b> ค้าง <b class="text-sky-500">${baht(sum(a,false))}</b>`};
+  const card=m=>`<div class="card space-y-2 break-all"><div class="flex justify-between gap-2"><b>${e(m.name)}</b><span class="shrink-0 text-sm">${state(m)}</span></div><div class="text-sm">${e(m.email)}<br>${e(m.contact)}<br>เช่าอยู่ ${m.rented} ว่าง ${m.vacant}<br>${money(m)}<br><i class="fa-solid fa-calendar"></i> ${untilText(m.until)}</div><div class="flex gap-2" data-m="${e(m.email)}"><button class="btn" onclick="setActive(this.parentNode.dataset.m,${!m.active})">${m.pending?'อนุมัติ':m.active?'ระงับ':'เปิดใช้งาน'}</button><button class="btn ghost" onclick="editAdmin(this.parentNode.dataset.m)">แก้ไข</button></div></div>`;
   const list=a=>`<div class="grid3">${a.map(card).join('')||'<p>ไม่มีรายการ</p>'}</div>`;
   let h='';
   if(tab==='home'){
     const stat=(l,v)=>`<div class="card"><div class="text-sm text-slate-500">${l}</div><div class="text-2xl font-bold">${v}</div></div>`;
     h=`<h1 class="text-xl font-bold">SuperAdmin เจ้าของระบบ</h1><div class="grid grid-cols-2 gap-3 lg:grid-cols-4">${stat('สมาชิกทั้งหมด',M.length)}${stat('รออนุมัติ',M.filter(m=>m.pending).length)}${stat('ใช้งานอยู่',M.filter(m=>m.active).length)}${stat('ห้องเช่าอยู่',M.reduce((s,m)=>s+m.rented,0))}${stat('ห้องว่าง',M.reduce((s,m)=>s+m.vacant,0))}</div>
     <div class="flex gap-2"><input type="month" class="in" aria-label="เดือนของบิล" value="${sm}" onchange="sm=this.value;render()"><button class="btn ghost shrink-0" onclick="sm='';render()">ทุกเดือน</button></div>
-    <div class="grid grid-cols-2 gap-3">${stat('ยอดจ่ายเข้ามา',baht(sum(B,true)))}${stat('ยอดค้าง / รอตรวจ',baht(sum(B,false)))}</div><h2 class="font-bold">คำขอสมัครใหม่</h2>${list(M.filter(m=>m.pending))}<h2 class="font-bold">สรุปตามเจ้าของบ้านเช่า</h2>${list(M.filter(m=>!m.pending))}`;
+    <div class="grid grid-cols-2 gap-3">${stat('ยอดจ่ายเข้ามา',baht(sum(B,true)))}${stat('ยอดค้าง / รอตรวจ',baht(sum(B,false)))}</div>${chartBox}<h2 class="font-bold">คำขอสมัครใหม่</h2>${list(M.filter(m=>m.pending))}<h2 class="font-bold">สรุปตามเจ้าของบ้านเช่า</h2>${list(M.filter(m=>!m.pending))}`;
   }
   if(tab==='members')h=`<button class="btn" onclick="editAdmin()"><i class="fa-solid fa-user-plus"></i>เพิ่มเจ้าของบ้านเช่า</button>${list(M)}`;
-  if(tab==='set')h=`<div class="card flex flex-wrap gap-2"><button class="btn" onclick="profile()">ชื่อ / รหัสผ่าน</button></div>`;
+  if(tab==='push')h=pushPage();
+  if(tab==='set')h=`<div class="card flex flex-wrap gap-2"><button class="btn" onclick="profile()">ชื่อ / รหัสผ่าน</button><button class="btn alt" onclick="enablePush()"><i class="fa-solid fa-bell"></i>เปิดแจ้งเตือน</button></div>`;
   page(h,tabs);
+  if(tab==='home')draw(D.bills,M.reduce((s,m)=>s+m.rented,0),M.reduce((s,m)=>s+m.vacant,0));
+  if(tab==='push')$('#nf').onsubmit=ev=>{ev.preventDefault();sendPush(false)};
 }
 async function setActive(email,active){if(await ask((active?'เปิดใช้งาน ':'ระงับ ')+email+' ?'))act('admin',{email,active})}
 function editRoom(id){
@@ -171,7 +181,9 @@ function makeBill(id){
 }
 function profile(){const u=D.user;if(u.role==='super')return form('บัญชีของฉัน',[['name','ชื่อ',u.name],['password','รหัสผ่านใหม่ (เว้นว่างถ้าไม่เปลี่ยน)','','password']],d=>act('profile',d));form('ข้อมูลของฉัน',[['name','ชื่อหอพัก / ผู้ดูแล',u.name],['promptpay','พร้อมเพย์ (เบอร์หรือเลขบัตร)',u.promptpay],['contact','เบอร์ติดต่อ',u.contact,'tel'],['line','LINE ID',u.line],['password','รหัสผ่านใหม่ (เว้นว่างถ้าไม่เปลี่ยน)','','password']],d=>act('profile',d))}
 function editAdmin(email){const a=D.members.find(x=>x.email===email)||{active:true};
-  form('ข้อมูลเจ้าของบ้านเช่า',[['email','Gmail',a.email,'email'],['name','ชื่อ',a.name],['contact','เบอร์โทร',a.contact,'tel'],['password','ตั้งรหัสผ่าน (ไม่บังคับ)','','password'],['active','สถานะ',a.active?'1':'0','select',[['1','ใช้งาน'],['0','ระงับ']]]],d=>act('admin',{...d,active:d.active==='1'}))}
+  form('ข้อมูลเจ้าของบ้านเช่า',[['email','Gmail',a.email,'email'],['name','ชื่อ',a.name],['contact','เบอร์โทร',a.contact,'tel'],['until','ใช้งานได้ถึง (เว้นว่าง = ไม่จำกัด)',a.until||'','date'],['add','หรือต่ออายุเพิ่ม','0','select',[['0','ไม่ต่อ'],['1','1 เดือน'],['6','6 เดือน'],['12','1 ปี']]],['password','ตั้งรหัสผ่าน (ไม่บังคับ)','','password'],['active','สถานะ',a.active?'1':'0','select',[['1','ใช้งาน'],['0','ระงับ']]]],d=>{
+    if(+d.add){const t=new Date(d.until>today()?d.until:today());t.setUTCMonth(t.getUTCMonth()+ +d.add);d.until=t.toISOString().slice(0,10)}
+    return act('admin',{...d,active:d.active==='1'})})}
 async function review(id,ok){if(await ask(ok?'ยืนยันว่าได้รับเงินแล้ว?':'ให้ลูกค้าส่งสลิปใหม่?'))act('review',{id,ok})}
 async function viewFile(kind,id){
   const f=await call('file',{kind,id}), url=URL.createObjectURL(await (await fetch(`data:${f.type};base64,${f.data}`)).blob());
@@ -182,8 +194,43 @@ async function enablePush(){
   await navigator.serviceWorker.register('firebase-messaging-sw.js');
   const reg=await navigator.serviceWorker.ready;
   await call('token',{fcm:await firebase.messaging().getToken({vapidKey:VAPID,serviceWorkerRegistration:reg})});
-  firebase.messaging().onMessage(m=>{toast(m.data.title+' '+m.data.body);load()});
   toast('เปิดแจ้งเตือนแล้ว');
+}
+
+/* ---------- กราฟ / แจ้งเตือน ---------- */
+const chartBox=`<div class="grid gap-3 md:grid-cols-3"><div class="card md:col-span-2"><h2 class="font-bold">รายรับ 6 เดือนล่าสุด</h2><div class="relative h-60"><canvas id="c1"></canvas></div></div><div class="card"><h2 class="font-bold">สถานะห้อง</h2><div class="relative h-60"><canvas id="c2"></canvas></div></div></div>`;
+let charts=[];
+function draw(bills,rented,vacant){
+  charts.forEach(c=>c.destroy());
+  const [y,m]=today().split('-').map(Number), ms=[5,4,3,2,1,0].map(i=>new Date(Date.UTC(y,m-1-i,1)).toISOString().slice(0,7));
+  const data=paid=>ms.map(k=>bills.filter(b=>b.month===k&&(b.status==='paid')===paid).reduce((s,b)=>s+b.total,0));
+  const options={maintainAspectRatio:false};
+  charts=[new Chart($('#c1'),{type:'bar',data:{labels:ms,datasets:[{label:'จ่ายแล้ว',data:data(true),backgroundColor:'#1d6fdc'},{label:'ค้าง/รอตรวจ',data:data(false),backgroundColor:'#93c5fd'}]},options}),
+    new Chart($('#c2'),{type:'doughnut',data:{labels:['เช่าอยู่','ว่าง'],datasets:[{data:[rented,vacant],backgroundColor:['#1d6fdc','#bae6fd']}]},options})];
+}
+const daysLeft=d=>Math.round((new Date(d)-new Date(today()))/864e5);
+const untilText=d=>!d?'ไม่จำกัดอายุ':daysLeft(d)<0?'หมดอายุแล้ว':`ใช้ได้ถึง ${new Date(d).toLocaleDateString('th-TH',{dateStyle:'medium'})} (เหลือ ${daysLeft(d)} วัน)`;
+function pushPage(){
+  return `<form id="nf" class="card space-y-3"><h2 class="text-lg font-bold">ส่งแจ้งเตือนถึงเจ้าของห้อง</h2><input name="title" required placeholder="หัวข้อ" class="in"><textarea name="body" required placeholder="ข้อความ" class="in"></textarea>
+  <label class="flex gap-2 font-semibold"><input type="checkbox" name="all" checked onchange="$('#who').disabled=this.checked">ส่งทุกคน</label>
+  <fieldset id="who" disabled class="max-h-48 overflow-auto rounded-xl border p-3 space-y-2 disabled:opacity-40">${D.members.filter(m=>m.active).map(m=>`<label class="flex gap-2 break-all"><input type="checkbox" name="to" value="${e(m.email)}">${e(m.name)} (${m.devices} เครื่อง)</label>`).join('')||'ยังไม่มีสมาชิก'}</fieldset>
+  <select name="type" class="in" aria-label="รูปแบบการส่ง"><option value="now">ส่งทันที</option><option value="once">ส่งครั้งเดียวตามวันเวลา</option><option value="daily">ส่งทุกวันตามเวลา</option></select>
+  <div class="grid grid-cols-2 gap-2"><label class="text-sm">วันที่ (หรือวันเริ่ม)<input name="date" type="date" class="in"></label><label class="text-sm">เวลาไทย<input name="time" type="time" class="in"></label></div>
+  <button class="btn w-full"><i class="fa-solid fa-paper-plane"></i>ส่ง / ตั้งเวลา</button><button type="button" class="btn alt w-full" onclick="sendPush(true)">ทดสอบส่งมาที่เครื่องฉัน</button></form>
+  <h2 class="font-bold">รายการที่ตั้งเวลาไว้</h2>${D.schedules.map(n=>`<div class="card flex justify-between items-center gap-2"><div class="min-w-0"><b>${e(n.title)}</b><div class="text-sm">${n.type==='daily'?'ทุกวัน':e(n.date)} ${e(n.time)} น. ถึง ${n.to==='all'?'ทุกคน':n.to.length+' คน'}</div></div><button class="btn ghost" onclick="unschedule('${n.id}')">ลบ</button></div>`).join('')||'<p>ยังไม่มี</p>'}`;
+}
+async function sendPush(test){
+  const f=$('#nf');if(!f.reportValidity())return;
+  const fd=new FormData(f), r=await call('notify',{...Object.fromEntries(fd),to:f.all.checked?'all':fd.getAll('to'),test});
+  if(!r){await load();return popup('ตั้งเวลาแล้ว')}
+  Swal.fire({icon:r.sent?'success':'warning',titleText:`ส่งสำเร็จ ${r.sent}/${r.devices} เครื่อง`,text:r.noDevice?`${r.noDevice} บัญชียังไม่เปิดแจ้งเตือน`:'',confirmButtonColor:'#1d6fdc'});
+}
+async function unschedule(id){if(await ask('ลบรายการตั้งเวลานี้?'))act('unschedule',{id})}
+async function listen(){
+  try{
+    const reg=await navigator.serviceWorker.ready;
+    firebase.messaging().onMessage(m=>{reg.showNotification(m.data.title,{body:m.data.body,icon:'favicon.png',data:m.data.url});toast(m.data.title+' '+m.data.body)});
+  }catch(x){console.warn(x)}
 }
 
 /* ---------- ลิงก์สาธารณะ ---------- */
@@ -193,7 +240,7 @@ async function vacantView(){
   const v=await call('vacant',{owner:q.get('v'),room:q.get('room')});
   const provs=[...new Set(v.rooms.map(r=>r.province).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'th'));
   window.filter=()=>{const t=$('#ft').value,p=$('#pv').value,min=+$('#min').value,max=+$('#max').value||Infinity;
-    $('#list').innerHTML=v.rooms.filter(r=>(!p||r.province===p)&&((!min&&max===Infinity)||(+r[t]>0&&+r[t]>=min&&+r[t]<=max))).map(r=>`<div class="card space-y-2"><div class="flex gap-2 overflow-x-auto snap-x">${r.images.map(i=>`<img src="${e(i)}" loading="lazy" class="h-44 w-full shrink-0 snap-center object-cover rounded-xl">`).join('')}</div><h2 class="font-bold text-lg">${e(r.owner.name)} ห้อง ${e(r.number)}</h2><p class="text-sm"><i class="fa-solid fa-location-dot"></i> ${e(r.province||'ไม่ระบุจังหวัด')}</p><p>${e(r.detail)}</p><p class="font-semibold text-[#0f4c45]">${r.monthly?baht(r.monthly)+' /เดือน ':''}${r.daily?baht(r.daily)+' /วัน':''}</p><p class="text-sm">น้ำ ${baht(r.water)} ไฟ ${baht(r.elec)} ต่อหน่วย ส่วนกลาง ${baht(r.common)}</p>${contact(r.owner)}</div>`).join('')||'<p>ไม่มีห้องว่างตามเงื่อนไข</p>'};
+    $('#list').innerHTML=v.rooms.filter(r=>(!p||r.province===p)&&((!min&&max===Infinity)||(+r[t]>0&&+r[t]>=min&&+r[t]<=max))).map(r=>`<div class="card space-y-2"><div class="flex gap-2 overflow-x-auto snap-x">${r.images.map(i=>`<img src="${e(i)}" loading="lazy" class="h-44 w-full shrink-0 snap-center object-cover rounded-xl">`).join('')}</div><h2 class="font-bold text-lg">${e(r.owner.name)} ห้อง ${e(r.number)}</h2><p class="text-sm"><i class="fa-solid fa-location-dot"></i> ${e(r.province||'ไม่ระบุจังหวัด')}</p><p>${e(r.detail)}</p><p class="font-semibold text-[#1d6fdc]">${r.monthly?baht(r.monthly)+' /เดือน ':''}${r.daily?baht(r.daily)+' /วัน':''}</p><p class="text-sm">น้ำ ${baht(r.water)} ไฟ ${baht(r.elec)} ต่อหน่วย ส่วนกลาง ${baht(r.common)}</p>${contact(r.owner)}</div>`).join('')||'<p>ไม่มีห้องว่างตามเงื่อนไข</p>'};
   $('#app').innerHTML=`<h1 class="text-2xl font-bold">ห้องว่างให้เช่า ${e(v.title)}</h1><div class="grid grid-cols-2 sm:grid-cols-4 gap-2" oninput="filter()"><select id="pv" class="in" aria-label="จังหวัด"><option value="">ทุกจังหวัด</option>${provs.map(p=>`<option>${e(p)}</option>`).join('')}</select><select id="ft" class="in" aria-label="ประเภทเช่า"><option value="monthly">รายเดือน</option><option value="daily">รายวัน</option></select><input id="min" type="number" class="in" placeholder="ราคาต่ำสุด"><input id="max" type="number" class="in" placeholder="ราคาสูงสุด"></div><div id="list" class="grid3"></div>`;
   filter();
 }
@@ -226,7 +273,7 @@ function historyCard(d){
 function receipt(d){
   const {bill:b,room:r,owner:o,tenant}=d, row=(l,v)=>`<div class="flex justify-between gap-3"><span>${l}</span><span class="text-right">${v}</span></div>`;
   $('#app').innerHTML=`<div class="max-w-md mx-auto space-y-4"><div class="card space-y-2">
-  <div class="text-center"><i class="fa-solid fa-circle-check text-4xl text-emerald-600"></i><h1 class="text-2xl font-bold">ใบเสร็จรับเงิน</h1><p>${e(o.name)}<br>${e(o.contact)}</p></div>
+  <div class="text-center"><i class="fa-solid fa-circle-check text-4xl text-blue-600"></i><h1 class="text-2xl font-bold">ใบเสร็จรับเงิน</h1><p>${e(o.name)}<br>${e(o.contact)}</p></div>
   ${row('เลขที่',e(b.month.replace('-',''))+'-'+e(b.id.slice(0,6).toUpperCase()))}${row('วันที่รับชำระ',b.paidAt?new Date(b.paidAt).toLocaleDateString('th-TH',{dateStyle:'long'}):'-')}${row('ผู้เช่า',e(tenant.name))}${row('ห้อง',e(r.number))}${row('ประจำเดือน',e(b.month))}
   <div class="border-t border-dashed pt-2 space-y-1">${b.items.map(i=>row(e(i.label),baht(i.amount))).join('')}</div>
   <div class="border-t pt-2 text-2xl font-bold">${row('รวมทั้งสิ้น',baht(b.total))}</div><p class="text-center">${badge('paid')}</p></div>
@@ -234,7 +281,7 @@ function receipt(d){
 }
 async function sendSlip(f){if(f){billView(await call('slip',{id:q.get('bill'),file:await fileData(f)}));popup('ส่งสลิปแล้ว','รอแอดมินตรวจสอบ')}}
 
-if('serviceWorker' in navigator)navigator.serviceWorker.register('firebase-messaging-sw.js');
+if('serviceWorker' in navigator)navigator.serviceWorker.register('firebase-messaging-sw.js').then(listen);
 q.has('bill')?billView():q.has('admin')?admin():vacantView();
 </script>
 </body>
