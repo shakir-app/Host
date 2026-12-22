@@ -39,7 +39,7 @@ firebase.initializeApp({apiKey:"AIzaSyB_dan0iNtHQcC3MufiSjtQp7tWLT0Hqek",authDom
 const PROV='กรุงเทพมหานคร กระบี่ กาญจนบุรี กาฬสินธุ์ กำแพงเพชร ขอนแก่น จันทบุรี ฉะเชิงเทรา ชลบุรี ชัยนาท ชัยภูมิ ชุมพร เชียงราย เชียงใหม่ ตรัง ตราด ตาก นครนายก นครปฐม นครพนม นครราชสีมา นครศรีธรรมราช นครสวรรค์ นนทบุรี นราธิวาส น่าน บึงกาฬ บุรีรัมย์ ปทุมธานี ประจวบคีรีขันธ์ ปราจีนบุรี ปัตตานี พระนครศรีอยุธยา พะเยา พังงา พัทลุง พิจิตร พิษณุโลก เพชรบุรี เพชรบูรณ์ แพร่ ภูเก็ต มหาสารคาม มุกดาหาร แม่ฮ่องสอน ยโสธร ยะลา ร้อยเอ็ด ระนอง ระยอง ราชบุรี ลพบุรี ลำปาง ลำพูน เลย ศรีสะเกษ สกลนคร สงขลา สตูล สมุทรปราการ สมุทรสงคราม สมุทรสาคร สระแก้ว สระบุรี สิงห์บุรี สุโขทัย สุพรรณบุรี สุราษฎร์ธานี สุรินทร์ หนองคาย หนองบัวลำภู อ่างทอง อำนาจเจริญ อุดรธานี อุตรดิตถ์ อุทัยธานี อุบลราชธานี'.split(' ');
 const $=s=>document.querySelector(s), e=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const baht=n=>'฿'+(+n||0).toLocaleString('th-TH',{maximumFractionDigits:2});
-const base=location.origin+location.pathname, q=new URLSearchParams(location.search);
+const base=location.origin+location.pathname, q=new URLSearchParams(location.search), path=(q.get('id')||'').split('/');
 const today=()=>new Date().toLocaleDateString('sv-SE');
 const ST={unpaid:['ยังไม่จ่าย','bg-red-100 text-red-700'],review:['รอตรวจสลิป','bg-amber-100 text-amber-800'],paid:['ชำระเงินสำเร็จ','bg-emerald-100 text-emerald-700']};
 const badge=s=>`<span class="rounded-full px-3 py-1 text-sm ${ST[s][1]}">${ST[s][0]}</span>`;
@@ -52,11 +52,11 @@ function header(inDash){
   const btn=(fn,icon,l,c='alt')=>`<button class="btn ${c} text-sm" onclick="${fn}()"><i class="fa-solid fa-${icon}"></i>${l}</button>`;
   $('#hb').innerHTML=token?(inDash?'':btn('admin','gauge','แดชบอร์ด','ghost'))+btn('askLogout','right-from-bracket','ออกจากระบบ'):btn('admin','user','เข้าสู่ระบบ');
 }
-async function askLogout(){if(await ask('ออกจากระบบ?'))logout()}
+async function askLogout(){if(await ask('ออกจากระบบ?')){await call('logout').catch(()=>{});logout()}}
 async function call(action,d={}){
   $('#load').classList.remove('hidden');
   try{
-    const r=await (await fetch(API,{method:'POST',body:JSON.stringify({...d,action,token})})).json();
+    const r=await (await fetch(API,{method:'POST',body:JSON.stringify({...d,action,token,device:navigator.userAgent})})).json();
     if(!r.ok){if(r.error.includes('เข้าสู่ระบบใหม่'))logout();throw Error(r.error)}
     return r.data;
   }catch(x){toast(x.message,'error');throw x}
@@ -79,7 +79,7 @@ function form(title,fields,done){
     :t==='area'?`<textarea name="${n}" class="in">${e(v)}</textarea>`
     :`<input name="${n}" type="${t}" class="in" ${t==='file'?(n==='photos'?'multiple accept="image/*"':'accept="image/*,.pdf"'):`value="${e(v)}" step="any"`}>`}</label>`).join('')}<button class="btn w-full">บันทึก</button></form>`);
   $('#modal form').onsubmit=async ev=>{ev.preventDefault();const f=ev.target,d=Object.fromEntries(new FormData(f));
-    if(f.photos)d.photos=await Promise.all([...f.photos.files].slice(0,4).map(fileData));
+    if(f.photos)d.photos=await Promise.all([...f.photos.files].slice(0,10).map(fileData));
     if(f.contract)d.contract=f.contract.files[0]?await fileData(f.contract.files[0]):null;
     await done(d)};
 }
@@ -109,11 +109,12 @@ async function pasteCode(){
 const signupView=()=>otpView('signup','สมัครใช้บริการ (เจ้าของบ้านเช่า)',inp('name','ชื่อหอพัก / ผู้ดูแล')+inp('contact','เบอร์โทร','tel'));
 const forgotView=()=>otpView('reset','ลืมรหัสผ่าน','');
 const admin=()=>token?load():loginView();
-function signed(s){token=s.token;tab='home';localStorage.setItem('t',token);load().then(()=>popup('เข้าสู่ระบบสำเร็จ','ยินดีต้อนรับ '+s.user.name))}
+function signed(s){token=s.token;synced=false;tab='home';localStorage.setItem('t',token);load().then(()=>popup('เข้าสู่ระบบสำเร็จ','ยินดีต้อนรับ '+s.user.name))}
 function logout(){localStorage.removeItem('t');token=null;loginView()}
 
 /* ---------- ผู้ดูแล ---------- */
-async function load(){D=await call('data');render()}
+let synced;
+async function load(){D=await call('data');render();if(!synced&&window.Notification?.permission==='granted'){synced=true;syncPush().catch(console.warn)}}
 const room=id=>D.rooms.find(r=>r.id===id)||{};
 function render(){
   if(D.user.role==='super')return renderSuper();
@@ -126,12 +127,12 @@ function render(){
     <div class="card"><i class="fa-solid fa-calendar-check text-blue-600"></i> ${untilText(D.user.until)}</div>
     <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">${stat('เงินเข้าแล้ว',baht(sum(x=>x.status==='paid')),'text-blue-600')}${stat('รอโอน / รอตรวจ',baht(sum(x=>x.status!=='paid')),'text-sky-500')}${stat('ห้องว่าง',D.rooms.filter(r=>r.status==='vacant').length,'')}${stat('ห้องมีผู้เช่า',D.rooms.filter(r=>r.status==='rented').length,'')}</div>${chartBox}
     <div class="grid3">${b.map(x=>`<div class="card space-y-2"><div class="flex justify-between"><b>ห้อง ${e(x.room)}</b>${badge(x.status)}</div><div>${e(x.tName)} ${baht(x.total)}</div><div class="flex flex-wrap gap-2">
-    <button class="btn ghost" onclick="share('${base}?bill=${x.id}')"><i class="fa-solid fa-share"></i>${x.status==='paid'?'ส่งใบเสร็จ':'ส่งบิล'}</button>${x.slip?`<button class="btn ghost" onclick="viewFile('slip','${x.id}')">ดูสลิป</button>`:''}
+    <button class="btn ghost" onclick="share('${base}?id=${D.user.slug}/${x.roomId.slice(0,6)}/${x.tk.slice(0,12)}&m=${x.month}')"><i class="fa-solid fa-share"></i>${x.status==='paid'?'ส่งใบเสร็จ':'ส่งบิล'}</button>${x.slip?`<button class="btn ghost" onclick="viewFile('slip','${x.id}')">ดูสลิป</button>`:''}
     ${x.status!=='paid'?`<button class="btn" onclick="review('${x.id}',true)">ยืนยันรับเงิน</button>`:''}${x.status==='review'?`<button class="btn alt" onclick="review('${x.id}',false)">ไม่ผ่าน</button>`:''}</div></div>`).join('')||'<p>ยังไม่มีบิลเดือนนี้ ออกบิลได้ที่เมนูห้อง</p>'}</div>`;
   }
-  if(tab==='rooms')h=`<div class="flex gap-2"><button class="btn" onclick="editRoom()"><i class="fa-solid fa-plus"></i>เพิ่มห้อง</button><button class="btn alt" onclick="share('${base}?v=${D.user.uid}')"><i class="fa-solid fa-share-nodes"></i>แชร์ห้องว่างทั้งหมด</button></div>
+  if(tab==='rooms')h=`<div class="flex gap-2"><button class="btn" onclick="editRoom()"><i class="fa-solid fa-plus"></i>เพิ่มห้อง</button><button class="btn alt" onclick="share('${base}?id=${D.user.slug}')"><i class="fa-solid fa-share-nodes"></i>แชร์ห้องว่างทั้งหมด</button></div>
     <div class="grid3">${D.rooms.map(r=>`<div class="card space-y-2">${r.images[0]?`<img src="${e(r.images[0])}" class="h-36 w-full object-cover rounded-xl">`:''}<div class="flex justify-between"><b class="text-lg">ห้อง ${e(r.number)}</b><span>${r.status==='rented'?'เช่าอยู่':'ว่าง'}</span></div><div class="text-sm">${e(r.tName)} ${e(r.tPhone)}</div><div class="flex flex-wrap gap-2">
-    <button class="btn ghost" onclick="editRoom('${r.id}')">แก้ไข</button>${r.status==='rented'?`<button class="btn" onclick="makeBill('${r.id}')">ออกบิล</button>`:`<button class="btn alt" onclick="share('${base}?v=${D.user.uid}&room=${r.id}')">แชร์ห้องนี้</button>`}${r.contract?`<button class="btn ghost" onclick="viewFile('contract','${r.id}')">สัญญา</button>`:''}</div></div>`).join('')}</div>`;
+    <button class="btn ghost" onclick="editRoom('${r.id}')">แก้ไข</button>${r.status==='rented'?`<button class="btn" onclick="makeBill('${r.id}')">ออกบิล</button>`:`<button class="btn alt" onclick="share('${base}?id=${D.user.slug}/${r.id.slice(0,6)}')">แชร์ห้องนี้</button>`}${r.contract?`<button class="btn ghost" onclick="viewFile('contract','${r.id}')">สัญญา</button>`:''}</div></div>`).join('')}</div>`;
   if(tab==='income'){
     const n={day:10,month:7,year:4}[mode],g={};
     D.bills.filter(x=>x.status==='paid').forEach(x=>g[x.paidAt.slice(0,n)]=(g[x.paidAt.slice(0,n)]||0)+x.total);
@@ -171,7 +172,7 @@ function renderSuper(){
 async function setActive(email,active){if(await ask((active?'เปิดใช้งาน ':'ระงับ ')+email+' ?'))act('admin',{email,active})}
 function editRoom(id){
   const r=id?room(id):{status:'vacant'};
-  form(id?'แก้ไขห้อง':'เพิ่มห้อง',[['province','จังหวัด',r.province||'','select',[['','เลือกจังหวัด'],...PROV.map(p=>[p,p])]],['number','เลขห้อง',r.number],['detail','รายละเอียด (ไม่บังคับ)',r.detail,'area'],['photos','รูปภายนอก/ภายใน สูงสุด 4 รูป (เลือกใหม่จะแทนรูปเดิม)','','file'],['daily','ค่าเช่ารายวัน',r.daily,'number'],['monthly','ค่าเช่ารายเดือน',r.monthly,'number'],['water','ค่าน้ำต่อหน่วย',r.water,'number'],['elec','ค่าไฟต่อหน่วย',r.elec,'number'],['common','ค่าส่วนกลาง',r.common,'number'],
+  form(id?'แก้ไขห้อง':'เพิ่มห้อง',[['province','จังหวัด',r.province||'','select',[['','เลือกจังหวัด'],...PROV.map(p=>[p,p])]],['number','เลขห้อง',r.number],['detail','รายละเอียด (ไม่บังคับ)',r.detail,'area'],['photos','รูปภายนอก/ภายใน สูงสุด 10 รูป (เลือกใหม่จะแทนรูปเดิม)','','file'],['daily','ค่าเช่ารายวัน',r.daily,'number'],['monthly','ค่าเช่ารายเดือน',r.monthly,'number'],['water','ค่าน้ำต่อหน่วย',r.water,'number'],['elec','ค่าไฟต่อหน่วย',r.elec,'number'],['common','ค่าส่วนกลาง',r.common,'number'],
   ['status','สถานะ',r.status,'select',[['vacant','ว่าง'],['rented','เช่าอยู่']]],['tName','ชื่อ-สกุลผู้เช่า',r.tName],['tId','เลขบัตรประชาชน',r.tId],['tPhone','เบอร์ผู้เช่า',r.tPhone,'tel'],['contract','ไฟล์สัญญา (ถ้ามี)','','file']],d=>act('room',{...d,id}));
 }
 function makeBill(id){
@@ -179,7 +180,7 @@ function makeBill(id){
   form('ออกบิลห้อง '+e(r.number),[['month','ประจำเดือน',month,'month'],['type','ประเภทค่าเช่า','m','select',[['m','รายเดือน'],['d','รายวัน']]],['days','จำนวนวัน (กรณีรายวัน)',1,'number'],['w','หน่วยน้ำที่ใช้',0,'number'],['el','หน่วยไฟที่ใช้',0,'number'],['other','ค่าอื่นๆ',0,'number']],
   d=>act('bill',{roomId:id,month:d.month,items:[{label:'ค่าเช่า',amount:d.type==='d'?r.daily*d.days:r.monthly},{label:`ค่าน้ำ ${d.w} หน่วย`,amount:r.water*d.w},{label:`ค่าไฟ ${d.el} หน่วย`,amount:r.elec*d.el},{label:'ค่าส่วนกลาง',amount:r.common},{label:'ค่าอื่นๆ',amount:d.other}]}));
 }
-function profile(){const u=D.user;if(u.role==='super')return form('บัญชีของฉัน',[['name','ชื่อ',u.name],['password','รหัสผ่านใหม่ (เว้นว่างถ้าไม่เปลี่ยน)','','password']],d=>act('profile',d));form('ข้อมูลของฉัน',[['name','ชื่อหอพัก / ผู้ดูแล',u.name],['promptpay','พร้อมเพย์ (เบอร์หรือเลขบัตร)',u.promptpay],['contact','เบอร์ติดต่อ',u.contact,'tel'],['line','LINE ID',u.line],['password','รหัสผ่านใหม่ (เว้นว่างถ้าไม่เปลี่ยน)','','password']],d=>act('profile',d))}
+function profile(){const u=D.user;if(u.role==='super')return form('บัญชีของฉัน',[['name','ชื่อ',u.name],['password','รหัสผ่านใหม่ (เว้นว่างถ้าไม่เปลี่ยน)','','password']],d=>act('profile',d));form('ข้อมูลของฉัน',[['slug','ID ลิงก์สั้นของคุณ (a-z 0-9 - ยาว 3-20)',u.slug],['name','ชื่อหอพัก / ผู้ดูแล',u.name],['fb','Facebook (ชื่อเพจ หรือลิงก์)',u.fb],['promptpay','พร้อมเพย์ (เบอร์หรือเลขบัตร)',u.promptpay],['contact','เบอร์ติดต่อ',u.contact,'tel'],['line','LINE (ID, @บัญชีทางการ หรือลิงก์)',u.line],['password','รหัสผ่านใหม่ (เว้นว่างถ้าไม่เปลี่ยน)','','password']],d=>act('profile',d))}
 function editAdmin(email){const a=D.members.find(x=>x.email===email)||{active:true};
   form('ข้อมูลเจ้าของบ้านเช่า',[['email','Gmail',a.email,'email'],['name','ชื่อ',a.name],['contact','เบอร์โทร',a.contact,'tel'],['until','ใช้งานได้ถึง (เว้นว่าง = ไม่จำกัด)',a.until||'','date'],['add','หรือต่ออายุเพิ่ม','0','select',[['0','ไม่ต่อ'],['1','1 เดือน'],['6','6 เดือน'],['12','1 ปี']]],['password','ตั้งรหัสผ่าน (ไม่บังคับ)','','password'],['active','สถานะ',a.active?'1':'0','select',[['1','ใช้งาน'],['0','ระงับ']]]],d=>{
     if(+d.add){const t=new Date(d.until>today()?d.until:today());t.setUTCMonth(t.getUTCMonth()+ +d.add);d.until=t.toISOString().slice(0,10)}
@@ -189,11 +190,13 @@ async function viewFile(kind,id){
   const f=await call('file',{kind,id}), url=URL.createObjectURL(await (await fetch(`data:${f.type};base64,${f.data}`)).blob());
   modal(f.type==='application/pdf'?`<a class="btn" href="${url}" download="file.pdf">ดาวน์โหลด PDF</a>`:`<img src="${url}" class="w-full">`);
 }
-async function enablePush(){
-  if(!('Notification' in window)||await Notification.requestPermission()!=='granted')return toast('ยังไม่ได้อนุญาต (iPhone ต้องเพิ่มลงหน้าจอโฮมก่อน)');
-  await navigator.serviceWorker.register('firebase-messaging-sw.js');
+async function syncPush(){
   const reg=await navigator.serviceWorker.ready;
   await call('token',{fcm:await firebase.messaging().getToken({vapidKey:VAPID,serviceWorkerRegistration:reg})});
+}
+async function enablePush(){
+  if(!('Notification' in window)||await Notification.requestPermission()!=='granted')return toast('ยังไม่ได้อนุญาต (iPhone ต้องเพิ่มลงหน้าจอโฮมก่อน)');
+  await syncPush();
   toast('เปิดแจ้งเตือนแล้ว');
 }
 
@@ -234,13 +237,29 @@ async function listen(){
 }
 
 /* ---------- ลิงก์สาธารณะ ---------- */
-const contact=o=>`<div class="flex gap-2">${o.contact?`<a class="btn" href="tel:${e(o.contact)}"><i class="fa-solid fa-phone"></i>โทรนัดดูห้อง</a>`:''}${o.line?`<a class="btn alt" target="_blank" rel="noopener" href="https://line.me/ti/p/~${encodeURIComponent(o.line)}"><i class="fa-brands fa-line"></i>LINE</a>`:''}</div>`;
+const lineUrl=v=>v.startsWith('https://')?v:v.startsWith('@')?'https://line.me/R/ti/p/'+encodeURIComponent(v):'https://line.me/ti/p/~'+encodeURIComponent(v);
+const fbUrl=v=>v.startsWith('https://')?v:'https://facebook.com/'+encodeURIComponent(v);
+const contact=o=>{const a=(url,icon,l,c='')=>`<a class="btn ${c}" target="_blank" rel="noopener" href="${e(url)}"><i class="${icon}"></i>${l}</a>`;
+  return `<div class="flex flex-wrap gap-2">${o.contact?a('tel:'+o.contact,'fa-solid fa-phone','โทร'):''}${o.line?a(lineUrl(o.line),'fa-brands fa-line','LINE','alt'):''}${o.fb?a(fbUrl(o.fb),'fa-brands fa-facebook','Facebook','ghost'):''}</div>`};
+function slide(n){const g=$('#gal'),i=Math.max(0,Math.min(g.children.length-1,n??Math.round(g.scrollLeft/g.clientWidth)));if(n!==undefined)g.scrollTo({left:i*g.clientWidth,behavior:'smooth'});$('#cnt').textContent=(i+1)+' / '+g.children.length}
+const cur=()=>Math.round($('#gal').scrollLeft/$('#gal').clientWidth);
+function roomDetail(r){
+  const n=r.images.length, arrow=(d,side,icon)=>`<button class="absolute ${side} top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90" onclick="slide(cur()+${d})" aria-label="เลื่อนรูป"><i class="fa-solid fa-${icon}"></i></button>`;
+  const price=(l,v)=>`<div class="flex justify-between border-b py-2"><span>${l}</span><b>${v}</b></div>`;
+  $('#app').innerHTML=`<div class="max-w-2xl mx-auto space-y-4">${n?`<div class="relative"><div id="gal" onscroll="slide()" class="flex overflow-x-auto snap-x snap-mandatory rounded-2xl bg-slate-900">${r.images.map(i=>`<a href="${e(i)}" target="_blank" rel="noopener" class="w-full shrink-0 snap-center"><img src="${e(i)}" class="w-full h-72 sm:h-96 object-contain"></a>`).join('')}</div>${n>1?arrow(-1,'left-2','chevron-left')+arrow(1,'right-2','chevron-right'):''}<span id="cnt" class="absolute bottom-2 right-3 rounded-full bg-black/60 text-white px-3 text-sm">1 / ${n}</span></div>
+  <div class="flex gap-2 overflow-x-auto">${r.images.map((i,k)=>`<button onclick="slide(${k})" class="shrink-0"><img src="${e(i)}" class="w-16 h-16 rounded-lg object-cover" alt="รูปที่ ${k+1}"></button>`).join('')}</div>`:''}
+  <div class="card space-y-2"><h1 class="text-2xl font-bold">${e(r.owner.name)} ห้อง ${e(r.number)}</h1><p><i class="fa-solid fa-location-dot"></i> ${e(r.province||'ไม่ระบุจังหวัด')}</p><p class="whitespace-pre-line">${e(r.detail)}</p>
+  ${r.monthly?price('ค่าเช่ารายเดือน',baht(r.monthly)):''}${r.daily?price('ค่าเช่ารายวัน',baht(r.daily)):''}${price('ค่าน้ำต่อหน่วย',baht(r.water))}${price('ค่าไฟต่อหน่วย',baht(r.elec))}${price('ค่าส่วนกลาง',baht(r.common))}</div>
+  <div class="card space-y-2"><h2 class="font-bold">สนใจนัดดูห้อง</h2>${contact(r.owner)}</div><a class="btn ghost w-full" href="?id=${encodeURIComponent(r.owner.slug)}">ดูห้องว่างอื่นของที่นี่</a></div>`;
+}
 async function vacantView(){
   header(false);
-  const v=await call('vacant',{owner:q.get('v'),room:q.get('room')});
+  const room=path[1]||q.get('room');
+  const v=await call('vacant',{owner:path[0]||q.get('v'),room});
+  if(room)return v.rooms[0]?roomDetail(v.rooms[0]):$('#app').innerHTML='<p class="card">ห้องนี้ไม่ว่างแล้ว หรือไม่พบข้อมูล</p>';
   const provs=[...new Set(v.rooms.map(r=>r.province).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'th'));
   window.filter=()=>{const t=$('#ft').value,p=$('#pv').value,min=+$('#min').value,max=+$('#max').value||Infinity;
-    $('#list').innerHTML=v.rooms.filter(r=>(!p||r.province===p)&&((!min&&max===Infinity)||(+r[t]>0&&+r[t]>=min&&+r[t]<=max))).map(r=>`<div class="card space-y-2"><div class="flex gap-2 overflow-x-auto snap-x">${r.images.map(i=>`<img src="${e(i)}" loading="lazy" class="h-44 w-full shrink-0 snap-center object-cover rounded-xl">`).join('')}</div><h2 class="font-bold text-lg">${e(r.owner.name)} ห้อง ${e(r.number)}</h2><p class="text-sm"><i class="fa-solid fa-location-dot"></i> ${e(r.province||'ไม่ระบุจังหวัด')}</p><p>${e(r.detail)}</p><p class="font-semibold text-[#1d6fdc]">${r.monthly?baht(r.monthly)+' /เดือน ':''}${r.daily?baht(r.daily)+' /วัน':''}</p><p class="text-sm">น้ำ ${baht(r.water)} ไฟ ${baht(r.elec)} ต่อหน่วย ส่วนกลาง ${baht(r.common)}</p>${contact(r.owner)}</div>`).join('')||'<p>ไม่มีห้องว่างตามเงื่อนไข</p>'};
+    $('#list').innerHTML=v.rooms.filter(r=>(!p||r.province===p)&&((!min&&max===Infinity)||(+r[t]>0&&+r[t]>=min&&+r[t]<=max))).map(r=>`<div class="card space-y-2"><div class="flex gap-2 overflow-x-auto snap-x">${r.images.map(i=>`<img src="${e(i)}" loading="lazy" class="h-44 w-full shrink-0 snap-center object-cover rounded-xl">`).join('')}</div><h2 class="font-bold text-lg">${e(r.owner.name)} ห้อง ${e(r.number)}</h2><p class="text-sm"><i class="fa-solid fa-location-dot"></i> ${e(r.province||'ไม่ระบุจังหวัด')}</p><p>${e(r.detail)}</p><p class="font-semibold text-[#1d6fdc]">${r.monthly?baht(r.monthly)+' /เดือน ':''}${r.daily?baht(r.daily)+' /วัน':''}</p><p class="text-sm">น้ำ ${baht(r.water)} ไฟ ${baht(r.elec)} ต่อหน่วย ส่วนกลาง ${baht(r.common)}</p><a class="btn ghost w-full" href="?id=${encodeURIComponent(r.owner.slug)}/${r.id.slice(0,6)}">ดูรายละเอียดและรูปทั้งหมด</a>${contact(r.owner)}</div>`).join('')||'<p>ไม่มีห้องว่างตามเงื่อนไข</p>'};
   $('#app').innerHTML=`<h1 class="text-2xl font-bold">ห้องว่างให้เช่า ${e(v.title)}</h1><div class="grid grid-cols-2 sm:grid-cols-4 gap-2" oninput="filter()"><select id="pv" class="in" aria-label="จังหวัด"><option value="">ทุกจังหวัด</option>${provs.map(p=>`<option>${e(p)}</option>`).join('')}</select><select id="ft" class="in" aria-label="ประเภทเช่า"><option value="monthly">รายเดือน</option><option value="daily">รายวัน</option></select><input id="min" type="number" class="in" placeholder="ราคาต่ำสุด"><input id="max" type="number" class="in" placeholder="ราคาสูงสุด"></div><div id="list" class="grid3"></div>`;
   filter();
 }
@@ -253,7 +272,8 @@ function promptpay(id,amt){
 }
 async function billView(d){
   header(false);
-  d=d||await call('bill',{id:q.get('bill')});
+  d=d||await call('bill',q.has('bill')?{id:q.get('bill')}:{code:path,month:q.get('m')});
+  window.billId=d.bill.id;
   const {bill:b,room:r,owner:o,tenant}=d;let qr='';
   if(o.promptpay&&b.status!=='paid'){const c=qrcode(0,'M');c.addData(promptpay(o.promptpay,b.total));c.make();qr=c.createDataURL(8,16)}
   if(b.status==='paid')return receipt(d);
@@ -264,7 +284,7 @@ async function billView(d){
   ${b.note?`<p class="card text-red-700">${e(b.note)}</p>`:''}
   ${b.status!=='paid'?`<div class="card space-y-3 text-center">${qr?`<img src="${qr}" class="w-56 mx-auto" alt="QR พร้อมเพย์"><p>พร้อมเพย์ <b>${e(o.promptpay)}</b></p><div class="flex justify-center gap-2"><button class="btn ghost" data-p="${e(o.promptpay)}" onclick="copy(this.dataset.p)">คัดลอก</button><a class="btn ghost" href="${qr}" download="promptpay-qr.gif">บันทึก QR</a></div>`:''}
   <div class="flex justify-center gap-2">${pick('ถ่ายสลิป','camera',true)}${pick('อัปโหลดสลิป','upload')}</div>${b.status==='review'?'<p class="text-amber-700">ส่งสลิปแล้ว รอแอดมินตรวจสอบ</p>':''}</div>`:''}
-  <div class="card"><h2 class="font-bold">ติดต่อผู้ดูแล</h2>${contact(o).replace('โทรนัดดูห้อง','โทร')}</div>
+  <div class="card"><h2 class="font-bold">ติดต่อผู้ดูแล</h2>${contact(o)}</div>
   ${historyCard(d)}</div>`;
 }
 function historyCard(d){
@@ -279,10 +299,10 @@ function receipt(d){
   <div class="border-t pt-2 text-2xl font-bold">${row('รวมทั้งสิ้น',baht(b.total))}</div><p class="text-center">${badge('paid')}</p></div>
   <button class="btn w-full noprint" onclick="print()"><i class="fa-solid fa-print"></i>พิมพ์ / บันทึก PDF</button>${historyCard(d)}</div>`;
 }
-async function sendSlip(f){if(f){billView(await call('slip',{id:q.get('bill'),file:await fileData(f)}));popup('ส่งสลิปแล้ว','รอแอดมินตรวจสอบ')}}
+async function sendSlip(f){if(f){billView(await call('slip',{id:billId,file:await fileData(f)}));popup('ส่งสลิปแล้ว','รอแอดมินตรวจสอบ')}}
 
 if('serviceWorker' in navigator)navigator.serviceWorker.register('firebase-messaging-sw.js').then(listen);
-q.has('bill')?billView():q.has('admin')?admin():vacantView();
+q.has('bill')||path.length===3?billView():q.has('admin')?admin():vacantView();
 </script>
 </body>
 </html>
